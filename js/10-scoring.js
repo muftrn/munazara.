@@ -212,6 +212,9 @@
             if(!m?.hukOkul||!m?.muhOkul||puanlamaMaclar.has(key))continue;
             puanlamaMaclar.set(key,{...m,id:key});
         }
+        const select=document.getElementById('aktifMac');
+        if(!select)return;
+        const donenler=puanlamaFiksturMaclar.length;
         const ekMaclar=[...puanlamaMaclar.values()].filter(m=>!m.fiksturNo);
         select.innerHTML='<option value="">Maç seçiniz — sabit fikstürden yüklenir</option>'+
             puanlamaFiksturMaclar.map(m=>{
