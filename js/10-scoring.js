@@ -52,7 +52,10 @@
 
     function puanlamaDurumYaz(metin,hata=false) {
         const el=document.getElementById('puanlamaVeriDurumu');
-        if(el){el.className='puanlama-bilgi'+(hata?' hata':'');el.textContent=metin;}
+        if(el){
+            el.className=hata?'puanlama-bilgi hata':'juri-status-line';
+            el.textContent=metin;
+        }
     }
 
     async function puanlamaFiksturMaclariniOku() {
@@ -290,53 +293,54 @@
                 <div style="font-size:13px;color:#cbd5e1;">Maç seçildiğinde yalnızca o günün ve kategorinin <b>3 asıl jüri adı</b> listelenir. Yedek jüri bu seçim listesinde gösterilmez.</div>
             </div>`;
         document.getElementById('app').innerHTML = `
-            <div class="card juri-selection-card" style="max-width:1080px;">
-                <header class="juri-selection-header"><div><span class="juri-page-eyebrow">JÜRİ ÇALIŞMA ALANI</span><h2>Jüri Puanlama</h2><p>Önce karşılaşmayı seçin, ardından taraf ve öğrenciyi belirleyin.</p></div><span class="juri-header-mark">13 kriter · otomatik taslak</span></header>
-                <div class="btn-grid" style="grid-template-columns:1fr 1fr;gap:8px;">
-                    <button class="btn" style="background:#1d4ed8; margin:0;" onclick="renderSureAnaEkran()">⏱ Konuşma Süreleri (Şifresiz)</button>
-                    <button class="btn" style="margin:0;" onclick="anaMenu()">← Ana Ekran</button>
-                </div>
-${juriHtml}
-                <section class="juri-step-block juri-step-category">
-                    <div class="juri-step-heading"><span>01</span><div><b>Kategori</b><small>Öğrenci düzeyini seçin</small></div></div>
-                    <div class="btn-grid juri-category-grid" style="grid-template-columns:1fr 1fr;margin-bottom:0;">
-                        <button class="btn kat-btn ${secimler.kategori==='ORTAOKUL'?'btn-active':''}" onclick="katSec(this, 'ORTAOKUL', 'puanlama')">ORTAOKUL</button>
-                        <button class="btn kat-btn ${secimler.kategori==='LİSE'?'btn-active':''}" onclick="katSec(this, 'LİSE', 'puanlama')">LİSE</button>
+            <main class="page-shell juri-selection-shell">
+                <header class="page-head-bar">
+                    <div>
+                        <div class="home-eyebrow">JÜRİ ÇALIŞMA ALANI</div>
+                        <h1>Jüri Puanlama</h1>
+                        <p>Karşılaşmayı, tarafı ve konuşmacıyı seçip değerlendirmeye geçin.</p>
                     </div>
-                </section>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                    <div id="puanlamaVeriDurumu" class="puanlama-bilgi" style="flex:1;">Sabit fikstür ve öğrenci kayıtları yükleniyor…</div>
-                    <button class="btn" style="width:auto;padding:10px 12px;margin:0;" onclick="puanlamaVerileriniYenile()">↻ Yenile</button>
-                </div>
+                    <div class="page-head-actions">
+                        <div class="seg-tabs" role="group" aria-label="Kategori seçimi">
+                            <button class="seg-tab ${secimler.kategori==='ORTAOKUL'?'is-active':''}" onclick="katSec(this, 'ORTAOKUL', 'puanlama')">ORTAOKUL</button>
+                            <button class="seg-tab ${secimler.kategori==='LİSE'?'is-active':''}" onclick="katSec(this, 'LİSE', 'puanlama')">LİSE</button>
+                        </div>
+                        <button class="btn-pill-action" onclick="renderSureAnaEkran()">⏱ Konuşma Süreleri</button>
+                        <button class="btn-pill-action" onclick="puanlamaVerileriniYenile()" title="Maç ve öğrenci listesini yenile">↻ Yenile</button>
+                    </div>
+                </header>
+                ${juriHtml}
+                <div id="puanlamaVeriDurumu" class="juri-status-line">Sabit fikstür ve öğrenci kayıtları yükleniyor…</div>
                 <section class="juri-step-block">
-                    <div class="juri-step-heading"><span>02</span><div><b>Karşılaşma</b><small>Bugünkü aktif maç otomatik önerilir; gerekirse değiştirin</small></div></div>
-                    <label for="aktifMac" class="puanlama-etiket">Maç</label>
-                    <select id="aktifMac" class="juri-large-select" onchange="merkeziMacSecildi()"><option value="">Fikstür maçları yükleniyor…</option></select>
+                    <div class="juri-step-heading"><span>01</span><div><b>Karşılaşma</b><small>Bugünkü aktif maç otomatik önerilir; gerekirse değiştirin</small></div></div>
+                    <select id="aktifMac" class="juri-large-select" onchange="merkeziMacSecildi()" aria-label="Karşılaşma seçimi"><option value="">Fikstür maçları yükleniyor…</option></select>
                     <div id="seciliMacBilgisi" class="juri-match-summary">Maç seçildiğinde hükümet ve muhalefet okulları otomatik belirlenecek.</div>
                 </section>
                 <div id="puanlamaKaynakPanel"></div>
                 <section class="juri-step-block">
-                    <div class="juri-step-heading"><span>03</span><div><b>Değerlendireceğiniz taraf</b><small>Hükümet veya muhalefet okulunu seçin</small></div></div>
+                    <div class="juri-step-heading"><span>02</span><div><b>Değerlendireceğiniz taraf</b><small>Hükümet veya muhalefet okulunu seçin</small></div></div>
                     <div class="btn-grid juri-side-grid" style="grid-template-columns:1fr 1fr;margin:0;">
                         <button class="btn taraf-btn ${secimler.taraf==='HÜKÜMET'?'btn-active':''}" style="border-left:4px solid var(--hukumet);" onclick="tekSecim(this,'taraf','taraf-btn')" data-value="HÜKÜMET"><span>HÜKÜMET</span><small id="juriHukOkulEtiketi">Hükümet okulu</small></button>
                         <button class="btn taraf-btn ${secimler.taraf==='MUHALEFET'?'btn-active':''}" style="border-left:4px solid var(--muhalefet);" onclick="tekSecim(this,'taraf','taraf-btn')" data-value="MUHALEFET"><span>MUHALEFET</span><small id="juriMuhOkulEtiketi">Muhalefet okulu</small></button>
                     </div>
                 </section>
                 <section class="juri-step-block juri-student-step">
-                    <div class="juri-step-heading"><span>04</span><div><b>Öğrenci</b><small>Listeden puanlayacağınız konuşmacıyı seçin</small></div></div>
+                    <div class="juri-step-heading"><span>03</span><div><b>Öğrenci</b><small>Listeden puanlayacağınız konuşmacıyı seçin</small></div></div>
                     <div class="btn-grid juri-student-grid" id="ogrenciButonAlani">
                         <div class="juri-selection-empty">Önce maç ve taraf seçiniz.</div>
                     </div>
                 </section>
-                <div id="canliJuriDurumu" class="kriter-card juri-live-status" style="margin-top:15px;">Maç ve öğrenci seçildiğinde jüri durumu burada görünecek.</div>
+                <div id="canliJuriDurumu" class="kriter-card juri-live-status">Maç ve öğrenci seçildiğinde jüri durumu burada görünecek.</div>
                 <button class="btn juri-start-scoring-button" onclick="puanlamaSayfasinaGec()" ${oturum?'':'disabled'}>Seçilen öğrenciyi puanla <span>→</span></button>
                 <details class="juri-advanced-settings">
                     <summary>Sorun giderme ve gelişmiş işlemler</summary>
                     <p>Ortak süreyi sıfırlamak aynı öğrenci için bütün jüri cihazlarındaki 6 dakikalık sayacı yeniden başlatır. Yalnızca gerçekten gerekli olduğunda kullanın.</p>
                     <button class="btn" style="background:#92400e;border-color:#b45309;" onclick="juriSurePenceresiniSifirla('juri_secim_ekrani')">↻ Ortak süreyi sıfırla</button>
                 </details>
-                <button class="btn juri-back-button" onclick="anaMenu()">← Ana Menü</button>
-            </div>`;
+                <footer class="page-footer-bar">
+                    <button class="btn-secondary-inline" onclick="anaMenu()">← Ana Menü</button>
+                </footer>
+            </main>`;
         puanFirebaseDurumuGoster();
         void juriPaneliniGuncelle();
         void puanlamaVerileriniYukle(korunacakMacId);
@@ -369,9 +373,9 @@ ${juriHtml}
             container.innerHTML='<div class="puanlama-bilgi hata">Bu kategori için kayıtlı öğrenci listesi bulunamadı veya okunamadı. Okullar ve Öğrenciler bölümündeki kayıtları kontrol edin. Maçlar ve fikstür silinmedi.</div>';
             return;
         }
-        // Eşleşme doğru ve her iki okulun listesi doluysa hiçbir onay veya düzeltme isteme.
+        // Eşleşme doğru ve her iki okulun listesi doluysa gereksiz uyarı kutusu gösterme.
         if(huk && muh && puanlamaKayitliOkullar[huk]?.length && puanlamaKayitliOkullar[muh]?.length){
-            container.innerHTML=`<div class="puanlama-bilgi">Öğrenci listeleri bulundu: <b>${htmlEscape(m.hukOkul)}</b> (${puanlamaKayitliOkullar[huk].length} öğrenci) · <b>${htmlEscape(m.muhOkul)}</b> (${puanlamaKayitliOkullar[muh].length} öğrenci).</div>`;
+            container.innerHTML='';
             return;
         }
         // Jüri, resmî maçın taraflarını değiştirmez. Eşleştirme yalnızca yönetici alanındadır.
@@ -584,7 +588,9 @@ ${juriHtml}
             const btnText=`${ad} (${rol})`;
             const btn=document.createElement('button');
             btn.className='btn ogr-btn'+(secimler.ogr===btnText?' btn-active':'');
-            btn.textContent=btnText;
+            btn.dataset.value=btnText;
+            btn.dataset.studentBare=skorEslesmeAnahtari(ad);
+            btn.innerHTML=`<span class="ogr-btn-label">${htmlEscape(btnText)}</span><span class="ogr-scored-pill" style="display:none">✓ Puanlandı</span>`;
             btn.onclick=()=>tekSecim(btn,'ogr','ogr-btn');
             alan.appendChild(btn);
         });
@@ -648,6 +654,24 @@ ${juriHtml}
                 if(timer)ortakSureBirDakikaUyarisiKontrolEt(timer,secimler.kategori,mac.id,timerId);
             }
             box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>${htmlEscape(mac.etiket)}</b><span class="${sonMac.durum==='kapali'?'jury-missing':'jury-ok'}">${sonMac.durum==='kapali'?'MAÇ KAPALI':'MAÇ AÇIK'}</span></div><div style="margin-top:8px;">${ogrHtml}${secimler.ogr&&secimler.okul?secimEkraniOrtakSureMetni(sonMac,secimler.ogr,secimler.okul):''}</div><div style="margin-top:6px;font-size:12px;color:var(--text-muted);">Puan girilmiş öğrenci/maç: ${gruplar.size} · 3/3 tamamlanan: ${tam}</div>${sonucHtml}`;
+            const oturum=juriOturumuGetir();
+            const kendiKimlik=oturum?juriPuanlayiciKimligi({juri:oturum.juri,juriAd:oturum.ad}):'';
+            const puanlananlar=new Set();
+            if(kendiKimlik&&secimler.taraf){
+                macKayitlari.forEach(v=>{
+                    const s=v.secim||{};
+                    if(juriPuanlayiciKimligi(s)!==kendiKimlik)return;
+                    if(s.taraf!==secimler.taraf)return;
+                    const bare=skorEslesmeAnahtari(macOgrenciAdiniCoz(macMeta,(s.ogr||'').split(' (')[0]));
+                    if(bare)puanlananlar.add(bare);
+                });
+            }
+            document.querySelectorAll('#ogrenciButonAlani .ogr-btn').forEach(btn=>{
+                const scored=puanlananlar.has(btn.dataset.studentBare||'');
+                btn.classList.toggle('is-scored',scored);
+                const pill=btn.querySelector('.ogr-scored-pill');
+                if(pill)pill.style.display=scored?'inline-flex':'none';
+            });
         };
         const sonucuHesapla=async()=>{
             const seq=++sonucSurumu,meta=puanlamaMaclar.get(mac.id)||{};

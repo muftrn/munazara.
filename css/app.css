@@ -584,3 +584,14 @@
  .student-row {flex-direction:column;align-items:flex-start;}
  .student-row-actions {width:100%;justify-content:flex-end;}
 }
+
+/* 3.63 — Jüri Seçim Ekranı İyileştirmesi */
+.juri-selection-shell {max-width:1040px;gap:12px;}
+.juri-selection-shell .juri-step-block {margin:0;}
+.juri-selection-shell #juriOturumPanel {margin:0;}
+.juri-status-line {font-size:11px;color:#8ea6bf;padding:2px 4px;}
+.juri-student-grid .ogr-btn {justify-content:space-between;gap:10px;}
+.ogr-btn-label {flex:1;min-width:0;overflow-wrap:anywhere;}
+.ogr-scored-pill {flex:0 0 auto;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#6ee7b7;font-size:10px;font-weight:800;white-space:nowrap;}
+.juri-student-grid .ogr-btn.is-scored {border-color:rgba(16,185,129,.45);}
+.juri-student-grid .ogr-btn.btn-active .ogr-scored-pill {background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff;}
