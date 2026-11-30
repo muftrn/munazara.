@@ -1,5 +1,5 @@
 
-    const APP_VERSION = '3.60 · Sadeleştirme ve Okul Bazlı Eşleştirme';
+    const APP_VERSION = '3.61 · Arayüz İyileştirmeleri';
     const krit = [
         {t:"Argüman Mantıklı ve Tutarlı mı?", m:5}, {t:"Argümanlar Örneklerle Destekleniyor mu?", m:5}, {t:"Argümanın Güncel ve Bilimsel Verilere Dayanıyor mu?", m:5},
         {t:"Ses Tonu ve Vurgu", m:10}, {t:"Jest ve Mimiklerin Etkin Kullanımı", m:10}, {t:"Göz Teması ve Konuşma Hızı", m:5},
@@ -34,6 +34,21 @@
 
     const FIKSTUR_ISTISNA_YOLU = 'fikstur/tekSalon_2026_2027';
     let okulEslemeleriCache = { ORTAOKUL: {}, 'LİSE': {} };
+
+    function toastGoster(mesaj, tur='info', sureMs=3200) {
+        let stack = document.getElementById('appToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'appToastStack';
+            stack.className = 'app-toast-stack';
+            document.body.appendChild(stack);
+        }
+        const el = document.createElement('div');
+        el.className = 'app-toast ' + (tur || 'info');
+        el.textContent = String(mesaj || '');
+        stack.appendChild(el);
+        setTimeout(() => { el.remove(); }, Math.max(1200, Number(sureMs) || 3200));
+    }
 
     function puanMetniNormalize(v) {
         return String(v ?? '').normalize('NFC').trim();
@@ -1328,7 +1343,7 @@
                 </header>
                 <div class="home-grid">
                     <button class="home-link primary" onclick="renderPuanlamaSecim()">
-                        <span><span class="home-card-title">📝 Jüri Modülü</span><span class="home-card-desc">Jüri kimliğinizi seçin, öğrencileri belirleyin ve 13 değerlendirme kriterini doğrudan puanlayın. Şifre gerekmez. Ortaokulda “Kriterleri Puanla” açılınca; lisede jüri ekranındaki “Değerlendirmeyi Başlat” düğmesine ilk jüri bastığında ortak 6 dakikalık sayaç başlar. 5. dakikada uyarı verir. Son 1 dakika tüm açık jüri puanlama ekranlarında uyarılır. Bir jürinin puan göndermesi diğer jürilerin ortak süresini bitirmez; 6 dakika sonunda yalnızca 1 dakika ek gönderim penceresi kalır. Gerekirse ortak süre isteğe bağlı sıfırlanabilir; işlem günlüğe kaydedilir.</span></span>
+                        <span><span class="home-card-title">📝 Jüri Modülü</span><span class="home-card-desc">Jüri kimliğinizi ve maçı seçin, 13 değerlendirme kriterini şifresiz puanlayın. 6 dakikalık ortak süre ve otomatik taslak kaydı içerir.</span></span>
                         <span class="home-arrow">→</span>
                     </button>
                     <button class="home-link" onclick="sifreliModulKontrol('yonetici')">

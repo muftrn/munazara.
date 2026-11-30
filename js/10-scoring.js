@@ -55,24 +55,6 @@
         if(el){el.className='puanlama-bilgi'+(hata?' hata':'');el.textContent=metin;}
     }
 
-    function puanlamaManuelOkulSecenekleri() {
-        // Öğrenci kaydı olmayan fikstür okulları da görünür kalır. Bu sadece ekranda
-        // seçenek oluşturur; Firebase'e okul veya hayalî öğrenci yazılmaz.
-        const names=new Set(puanlamaOkulAdlari());
-        for(const m of puanlamaMaclar.values()){
-            if(m.hukOkul)names.add(m.hukOkul);
-            if(m.muhOkul)names.add(m.muhOkul);
-        }
-        for(const id of ['hukOkul','muhOkul']){
-            const select=document.getElementById(id);if(!select)continue;
-            const before=id==='hukOkul'?'Hükümet Okul Seçiniz':'Muhalefet Okul Seçiniz';
-            select.innerHTML=`<option value="">${before}</option>`+
-                [...names].sort((a,b)=>a.localeCompare(b,'tr')).map(n=>`<option value="${htmlEscape(n)}">${htmlEscape(n)}</option>`).join('');
-            const val=secimler[id]||'';
-            if(val && [...select.options].some(x=>x.value===val))select.value=val;
-        }
-    }
-
     async function puanlamaFiksturMaclariniOku() {
         // Puanlama ekranı hiçbir koşulda eksik fikstürü yeniden OLUŞTURMAZ.
         const ortak=await db.ref('fikstur/tekSalon_2026_2027').once('value');
@@ -227,10 +209,6 @@
             if(!m?.hukOkul||!m?.muhOkul||puanlamaMaclar.has(key))continue;
             puanlamaMaclar.set(key,{...m,id:key});
         }
-        puanlamaManuelOkulSecenekleri();
-        const select=document.getElementById('aktifMac');
-        if(!select)return;
-        const donenler=puanlamaFiksturMaclar.length;
         const ekMaclar=[...puanlamaMaclar.values()].filter(m=>!m.fiksturNo);
         select.innerHTML='<option value="">Maç seçiniz — sabit fikstürden yüklenir</option>'+
             puanlamaFiksturMaclar.map(m=>{
@@ -267,14 +245,12 @@
             }else{
                 secimler.macId='';secimler.ogr='';secimler.okul='';
                 secimler.hukOkul='';secimler.muhOkul='';secimleriKaydet();
-                puanlamaManuelOkulSecenekleri();
                 puanlamaKaynakPaneliniGuncelle();
                 void juriPaneliniGuncelle(null);
             }
         }else{
             secimler.macId='';secimler.ogr='';secimler.okul='';
             secimler.hukOkul='';secimler.muhOkul='';secimleriKaydet();
-            puanlamaManuelOkulSecenekleri();
             puanlamaKaynakPaneliniGuncelle();
             void juriPaneliniGuncelle(null);
         }
@@ -338,10 +314,6 @@ ${juriHtml}
                     <select id="aktifMac" class="juri-large-select" onchange="merkeziMacSecildi()"><option value="">Fikstür maçları yükleniyor…</option></select>
                     <div id="seciliMacBilgisi" class="juri-match-summary">Maç seçildiğinde hükümet ve muhalefet okulları otomatik belirlenecek.</div>
                 </section>
-                <details class="puanlama-manuel"><summary>Gerektiğinde okulları manuel seç</summary>
-                    <select id="hukOkul" onchange="macOkulDegisti('hukOkul')"><option value="">Hükümet Okul Seçiniz</option></select>
-                    <select id="muhOkul" onchange="macOkulDegisti('muhOkul')"><option value="">Muhalefet Okul Seçiniz</option></select>
-                </details>
                 <div id="puanlamaKaynakPanel"></div>
                 <section class="juri-step-block">
                     <div class="juri-step-heading"><span>03</span><div><b>Değerlendireceğiniz taraf</b><small>Hükümet veya muhalefet okulunu seçin</small></div></div>
@@ -553,7 +525,7 @@ ${juriHtml}
         const m=puanlamaMaclar.get(id);
         if(!m){
             secimler.macId='';secimler.hukOkul='';secimler.muhOkul='';secimler.ogr='';secimler.okul='';
-            secimleriKaydet();puanlamaManuelOkulSecenekleri();
+            secimleriKaydet();
             puanlamaKaynakPaneliniGuncelle();
             void juriPaneliniGuncelle(null);
             ogrencileriYukle();canliJuriTakibiBaslat();return;
@@ -566,22 +538,10 @@ ${juriHtml}
         if(degisti){secimler.ogr='';secimler.okul='';}
         secimleriKaydet();
         void juriCihazDurumunuGuncelle();
-        puanlamaManuelOkulSecenekleri();
         puanlamaKaynakPaneliniGuncelle();
         void juriPaneliniGuncelle(m);
         if(secimler.taraf)ogrencileriYukle();
         else {const box=document.getElementById('ogrenciButonAlani');if(box)box.textContent='Hükümet veya muhalefet tarafını seçin.';}
-        canliJuriTakibiBaslat();
-    }
-
-    function macOkulDegisti(tip) {
-        secimler[tip]=document.getElementById(tip)?.value||'';
-        secimler.macId='';secimler.ogr='';secimler.okul='';
-        const sel=document.getElementById('aktifMac');if(sel)sel.value='';
-        secimleriKaydet();
-        void juriCihazDurumunuGuncelle();
-        puanlamaKaynakPaneliniGuncelle();
-        if(secimler.taraf)ogrencileriYukle();
         canliJuriTakibiBaslat();
     }
 
@@ -648,8 +608,8 @@ ${juriHtml}
     }
 
     function mevcutMacBilgisi() {
-        const huk = document.getElementById('hukOkul')?.value || secimler.hukOkul;
-        const muh = document.getElementById('muhOkul')?.value || secimler.muhOkul;
+        const huk = secimler.hukOkul;
+        const muh = secimler.muhOkul;
         if (!huk || !muh) return null;
         const id = secimler.macId || macKimligiOlustur(secimler.kategori, huk, muh);
         return { id, hukOkul:huk, muhOkul:muh, etiket:macEtiketi(huk,muh) };
