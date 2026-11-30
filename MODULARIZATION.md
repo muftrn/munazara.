@@ -9,10 +9,10 @@ Bu dal, 3.36 sürümündeki uygulamanın dosya yapısını davranış değişikl
 - `js/00-core.js`: ortak sabitler, durum değişkenleri, yardımcılar, Firebase/çevrimdışı kuyruk ve oturum altyapısı.
 - `js/10-scoring.js`: jüri seçimi, puanlama, ortak süre ve puan gönderimi.
 - `js/20-reports.js`: raporlama ve dışa aktarma.
-- `js/30-admin.js`: yönetici paneli, maç yönetimi, işlem günlükleri ve veri kurtarma.
-- `js/40-students.js`: öğrenci, okul ve Excel/CSV işlemleri.
-- `js/50-tournament.js`: Firebase tabanlı turnuva ağacı.
-- `js/60-fixture-admin.js`: gömülü fikstür/turnuva yönetim ekranı.
+- `js/30-admin.js`: yönetici paneli ve maç yönetimi.
+- `js/35-sure.js`: öğrenci bazlı konuşma süreleri ekranı ve süre eşitleme.
+- `js/40-students.js`: öğrenci, okul, okul bazlı eşleştirme ve Excel/CSV işlemleri.
+- `js/60-fixture-admin.js`: gömülü fikstür/turnuva yönetim ekranı ve jüri sonuç duyurusu.
 - `js/70-bootstrap.js`: uygulama başlangıcı ve global olay dinleyicileri.
 
 ## Yükleme sırası

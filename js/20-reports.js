@@ -1,9 +1,4 @@
 // --- RAPORLAMA ---
-    function sifreliRaporKontrol() {
-        if (!adminYetkiliMi() && !adminSifreDogrula('Sonuçlara erişmek için yetkili şifresini giriniz:')) return;
-        showReport();
-    }
-
     async function showReport() {
         if (!adminYetkiliMi()) return alert('Sonuç raporu yalnızca yönetici modülünden açılabilir.');
         dinleyicileriTemizle();

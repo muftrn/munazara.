@@ -161,17 +161,26 @@
             // Hükümet/muhalefet tarafları, fikstür maçları ve kimlikleri aynen korunur.
             let uyari='';
             try{
-                const macSnap=await db.ref('maclar/'+kat).once('value');
+                const [macSnap,eslSnap]=await Promise.all([
+                    db.ref('maclar/'+kat).once('value'),
+                    db.ref('okulEslemeleri/'+kat).once('value')
+                ]);
                 const updates={};
                 macSnap.forEach(s=>{
                     const m=s.val();if(!m||!m.hukOkul||!m.muhOkul)return;
                     for(const [taraf,okul] of [['huk',m.hukOkul],['muh',m.muhOkul]]){
                         const kaynak=m.ogrenciKaynaklari?.[taraf];
-                        if(kaynak===eskiAd||(!kaynak&&skorEslesmeAnahtari(okul)===skorEslesmeAnahtari(eskiAd)))
+                        if(kaynak===eskiAd||(!kaynak&&guvenliOkulAnahtari(okul)===guvenliOkulAnahtari(eskiAd)))
                             updates[`${s.key}/ogrenciKaynaklari/${taraf}`]=yeniAd;
                     }
                 });
                 if(Object.keys(updates).length)await db.ref('maclar/'+kat).update(updates);
+                const eslUpdates={};
+                eslSnap.forEach(s=>{if(s.val()===eskiAd)eslUpdates[s.key]=yeniAd;});
+                if(Object.keys(eslUpdates).length){
+                    await db.ref('okulEslemeleri/'+kat).update(eslUpdates);
+                    okulEslemeleriCache[kat]={...(okulEslemeleriCache[kat]||{}),...eslUpdates};
+                }
             }catch(err){uyari=' Mevcut bazı maçların öğrenci kaynağı bağlantısı güncellenemedi; Yönetici → Öğrenci Listesi Eşleştirmeleri alanından kontrol edin. Ayrıntı: '+(err?.message||err);}
             alert('Okulun kayıtlı adı değiştirildi. Fikstür ve eski puanlar korunmuştur.'+uyari);
             okulListesiniYenile();
@@ -298,7 +307,8 @@
             const [fixture,rosterSnap,macSnap]=await Promise.all([
                 puanlamaFiksturMaclariniOku(),
                 db.ref('okullar/'+kat).once('value'),
-                db.ref('maclar/'+kat).once('value')
+                db.ref('maclar/'+kat).once('value'),
+                okulEslemeleriniYukle(kat)
             ]);
             if(!document.getElementById('yonEslemeMac')||secimler.kategori!==kat)return;
             yonEslemeOkullari=puanlamaRosteriGetir(rosterSnap);
@@ -321,7 +331,11 @@
         const m=yonEslemeMaclari.get(document.getElementById('yonEslemeMac')?.value);
         if(!m){panel.innerHTML='';return;}
         const keys=Object.keys(yonEslemeOkullari).sort((a,b)=>a.localeCompare(b,'tr'));
-        const find=ad=>keys.find(k=>skorEslesmeAnahtari(k)===skorEslesmeAnahtari(ad))||'';
+        const find=ad=>{
+            const kalici=okulEslemesiBul(secimler.kategori,ad,yonEslemeOkullari);
+            if(kalici)return kalici;
+            return keys.find(k=>guvenliOkulAnahtari(k)===guvenliOkulAnahtari(ad))||'';
+        };
         const kaynaklar={
             huk:yonEslemeOkullari[m.ogrenciKaynaklari?.huk]?.length?m.ogrenciKaynaklari.huk:find(m.hukOkul),
             muh:yonEslemeOkullari[m.ogrenciKaynaklari?.muh]?.length?m.ogrenciKaynaklari.muh:find(m.muhOkul)
@@ -380,8 +394,9 @@
                     ogrenciKaynaklari:{huk,muh},createdAt:cur?.createdAt||Date.now(),updatedAt:Date.now()};
             },undefined,false);
             if(!res.committed)return alert('Maç kapalı veya eşleştirme başka cihazda değişti; tekrar kontrol edin.');
+            await okulEslemesiKaydet(kat,[[m.hukOkul,huk],[m.muhOkul,muh]]);
             m.ogrenciKaynaklari={huk,muh};yoneticiEslemePanelGuncelle();
-            alert('Yalnızca öğrenci listesi bağlantısı kaydedildi. Resmî fikstür ve maç eşleşmesi değişmedi.');
+            alert('Öğrenci listesi bağlantısı bu maç ve bu okulların tüm sonraki maçları için kalıcı olarak kaydedildi. Resmî fikstür ve maç eşleşmesi değişmedi.');
         }catch(err){alert('Öğrenci listesi bağlantısı kaydedilemedi: '+(err?.message||err));}
     }    function ogrenciSil(okulAd,ogrKey,divElement){if(confirm('Bu öğrenciyi silmek istediğinize emin misiniz?'))db.ref(`okullar/${secimler.kategori}/${okulAd}/${ogrKey}`).remove().then(()=>ogrenciListesiniDoldur(okulAd,divElement));}
     function okulKompleSil(okulAd){if(confirm(`${okulAd} okulunu ve tüm öğrencilerini listeden tamamen silmek istediğinize emin misiniz?`))db.ref(`okullar/${secimler.kategori}/${okulAd}`).remove().then(()=>{alert('Okul tamamen temizlendi.');okulListesiniYenile();});}

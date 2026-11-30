@@ -11,14 +11,8 @@
         return Object.keys(puanlamaKayitliOkullar).sort((a,b)=>a.localeCompare(b,'tr'));
     }
 
-    // Okul adlarındaki biçim ve noktalama farklarına karşı tekil, güvenli eşleme.
-    // İsim kökü/benzerlik/fuzzy eşleştirme YOK: birden çok aday varsa işlem durur.
-    function guvenliOkulAnahtari(ad){
-        return puanMetniNormalize(ad).toLocaleLowerCase('tr-TR')
-            .replace(/ı/g,'i').replace(/i\u0307/g,'i')
-            .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-            .replace(/[^a-z0-9]/g,'');
-    }
+    // Okul adlarındaki biçim ve noktalama farklarına karşı tekil, güvenli eşleme
+    // (guvenliOkulAnahtari 00-core.js'te tanımlıdır).
     function guvenliKadroKaynagiBul(okullar,mac,taraf,puanlanan=[]){
         const hedef=taraf==='huk'?mac.hukOkul:mac.muhOkul;
         const secili=mac.ogrenciKaynaklari?.[taraf]||'';
@@ -28,6 +22,8 @@
         const adaylar=keys.filter(k=>
             guvenliOkulAnahtari(k)===guvenliOkulAnahtari(hedef) && kapsiyor(k));
         if(secili && keys.includes(secili) && kapsiyor(secili))return secili;
+        const kaliciEslesme=okulEslemesiBul(mac.kategori||secimler.kategori,hedef,okullar);
+        if(kaliciEslesme && kapsiyor(kaliciEslesme))return kaliciEslesme;
         if(adaylar.length===1)return adaylar[0];
         // Farklı isimli kadroyu sadece BU MAÇTA puanlanan öğrencilerin TAMAMINI
         // kapsayan TEK kayıt olduğunda öner. Çakışmada kendiliğinden seçme.
@@ -202,7 +198,8 @@
         const surum=puanlamaYuklemeSurumu,kat=secimler.kategori;
         const [oRes,mRes]=await Promise.allSettled([
             db.ref('okullar/'+kat).once('value'),
-            db.ref('maclar/'+kat).once('value')
+            db.ref('maclar/'+kat).once('value'),
+            okulEslemeleriniYukle(kat)
         ]);
         if(surum!==puanlamaYuklemeSurumu || !document.getElementById('aktifMac'))return;
         puanlamaOkulHatasi='';
@@ -378,6 +375,8 @@ ${juriHtml}
         const raw=v==='huk'?m?.hukOkul:m?.muhOkul;
         const kayit=m?.ogrenciKaynaklari?.[v];
         if(kayit && Object.hasOwn(puanlamaKayitliOkullar,kayit))return kayit;
+        const okulEsleme=okulEslemesiBul(secimler.kategori,raw,puanlamaKayitliOkullar);
+        if(okulEsleme)return okulEsleme;
         return puanlamaTamOkulEslesmesi(raw);
     }
 
@@ -412,41 +411,6 @@ ${juriHtml}
             <div style="margin-top:7px">Öğrenci listesi bulunamayan taraf(lar): ${htmlEscape(missing.join(' · '))}.</div>
             <div style="margin-top:7px">Eksik öğrencileri Yönetici Modülü → Okullar ve Öğrenciler'den kaydedin. Okulun fikstürdeki adı ile kayıtlı öğrenci listesi adı farklıysa Yönetici Modülü'ndeki <b>Öğrenci Listesi Eşleştirmeleri</b> alanını kullanın.</div>
         </div>`;
-    }
-
-    async function puanlamaKaynaklariniKaydet() {
-        const m=puanlamaMaclar.get(secimler.macId);
-        if(!m)return alert('Önce sabit fikstürden maç seçin.');
-        if(!adminYetkiliMi() && !adminSifreDogrula('Öğrenci listesi eşleştirmek için yönetici şifresini giriniz:'))return;
-        const huk=document.getElementById('puanlamaKaynak_huk')?.value||'';
-        const muh=document.getElementById('puanlamaKaynak_muh')?.value||'';
-        if(!huk||!muh || !puanlamaKayitliOkullar[huk]?.length || !puanlamaKayitliOkullar[muh]?.length)
-            return alert('Her iki takım için de öğrenci içeren kayıtlı okul seçilmelidir.');
-        if(huk===muh)return alert('İki farklı takım aynı öğrenci listesine bağlanamaz.');
-        const current=m.ogrenciKaynaklari||{};
-        try{
-            const snap=await db.ref(`puanlar/${secimler.kategori}`).once('value');
-            let hasScore=false;
-            snap.forEach(c=>{if(kayitMacId(c.val())===m.id)hasScore=true;});
-            if(hasScore && (current.huk!==huk || current.muh!==muh))
-                return alert('Bu maçta puan kaydı bulunduğundan öğrenci kaynağı değiştirilemez. Yetkili olarak önce puanları kontrol edin.');
-            const result=await db.ref(`maclar/${secimler.kategori}/${m.id}`).transaction(cur=>{
-                if (['kapali','iptal'].includes(cur?.durum))return;
-                if(cur?.hukOkul && (cur.hukOkul!==m.hukOkul || cur.muhOkul!==m.muhOkul))return;
-                // Başka cihazda eşzamanlı değiştirildiyse değişikliği sessizce ezme.
-                if((cur?.ogrenciKaynaklari?.huk||'')!==(current.huk||'') ||
-                   (cur?.ogrenciKaynaklari?.muh||'')!==(current.muh||''))return;
-                return {...cur,id:m.id,kategori:secimler.kategori,hukOkul:m.hukOkul,muhOkul:m.muhOkul,
-                    etiket:m.etiket,durum:cur?.durum||'acik',fiksturNo:m.fiksturNo||null,
-                    ogrenciKaynaklari:{huk,muh},createdAt:cur?.createdAt||Date.now(),updatedAt:Date.now()};
-            },undefined,false);
-            if(!result.committed)return alert('Maç kapanmış veya bilgiler değişmiş. Eşleştirme kaydedilemedi.');
-            m.ogrenciKaynaklari={huk,muh};
-            secimler.ogr='';secimler.okul='';secimleriKaydet();
-            puanlamaKaynakPaneliniGuncelle();
-            ogrencileriYukle();
-            alert('Öğrenci listeleri eşleştirildi. Fikstür ve öğretmen görevleri değişmedi.');
-        }catch(err){alert('Öğrenci eşleştirmesi kaydedilemedi: '+String(err?.message||err));}
     }
 
     // Jüri seçimi, seçili maçın günü ve kategorisindeki üç asıl jüri üzerinden yapılır.
@@ -815,10 +779,6 @@ ${juriHtml}
         const bitis=Number(veri.bitisAt||0);
         return !bitis || bitis < bas + ORTAK_SURE_LIMIT*1000;
     }
-    // Konuşma süresi puan gönderme süresi değildir. Maç açık kaldığı sürece puan girişi açıktır.
-    function ortakPuanSonAt(){return Number.POSITIVE_INFINITY;}
-    function ortakPuanPenceresiAcik(){return true;}
-    function ortakPuanPenceresiKapandi(){return false;}
     function juriSureDenetimTemeli(extra={}){
         const ot=juriOturumuGetir();
         const mac=puanlamaMaclar.get(secimler.macId)||mevcutMacBilgisi()||{};
@@ -1228,17 +1188,6 @@ Devam edilsin mi?`)){
             }).catch(e=>console.warn('Süre tamamlanması senkronu:',e))
               .finally(()=>{ortakSureBittirmeCalisiyor=false;});
         }
-    }
-    // Geriye dönük uyumluluk: bu yardımcı artık yalnızca süre kaydını okur.
-    // Puan gönderimi ortak sayaçta yazma yapmaz ve hiçbir jüriyi kilitlemez.
-    async function ortakSurePuanGonderinceBitir(kategori,mac,okul,ogrenci,gondermeAni){
-        const ad=(ogrenci||'').split(' (')[0];
-        const id=ortakSureKimligi(okul,ad);
-        const ref=db.ref(`maclar/${kategori}/${mac.id}/konusmaSayaclari/${id}`);
-        const snap=await ref.once('value');
-        const veri=snap.val();
-        if(!veri)throw new Error('Bu öğrenci için ortak sayaç kaydı bulunamadı.');
-        return veri;
     }
     async function ortakSureErkenBitir(){
         if(!aktifOrtakSureRef||!aktifOrtakSureVerisi||!confirm('Konuşma tamamlandı mı? Geçen süre öğrenci adına Firebase’e kaydedilecek.'))return;

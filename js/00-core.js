@@ -1,5 +1,5 @@
 
-    const APP_VERSION = '3.51 · Jüri Kimliği ve Puan Kurtarma';
+    const APP_VERSION = '3.60 · Sadeleştirme ve Okul Bazlı Eşleştirme';
     const krit = [
         {t:"Argüman Mantıklı ve Tutarlı mı?", m:5}, {t:"Argümanlar Örneklerle Destekleniyor mu?", m:5}, {t:"Argümanın Güncel ve Bilimsel Verilere Dayanıyor mu?", m:5},
         {t:"Ses Tonu ve Vurgu", m:10}, {t:"Jest ve Mimiklerin Etkin Kullanımı", m:10}, {t:"Göz Teması ve Konuşma Hızı", m:5},
@@ -32,8 +32,62 @@
     let juriCanliDisconnectKaydiYol='';
     let juriCanliTakipYenileTick=null;
 
+    const FIKSTUR_ISTISNA_YOLU = 'fikstur/tekSalon_2026_2027';
+    let okulEslemeleriCache = { ORTAOKUL: {}, 'LİSE': {} };
+
     function puanMetniNormalize(v) {
         return String(v ?? '').normalize('NFC').trim();
+    }
+
+    function yerelGunAnahtari(zamanDamgasi=Date.now()) {
+        const n = new Date(zamanDamgasi);
+        return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    }
+
+    function guvenliOkulAnahtari(ad) {
+        return puanMetniNormalize(ad).toLocaleLowerCase('tr-TR')
+            .replace(/ı/g,'i').replace(/i\u0307/g,'i')
+            .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+            .replace(/[^a-z0-9]/g,'');
+    }
+
+    function fiksturIstisnaNorm(str) {
+        return String(str||'').normalize('NFC').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr-TR');
+    }
+
+    function turnuvaRef(kategori=secimler.kategori) {
+        return db.ref('turnuva/'+kategori);
+    }
+
+    async function okulEslemeleriniYukle(kategori=secimler.kategori) {
+        try {
+            const snap = await db.ref('okulEslemeleri/'+kategori).once('value');
+            const val = snap.val() || {};
+            okulEslemeleriCache[kategori] = (val && typeof val === 'object') ? val : {};
+        } catch (err) {
+            console.warn('Okul eşleştirmeleri okunamadı:', err);
+        }
+        return okulEslemeleriCache[kategori] || {};
+    }
+
+    function okulEslemesiBul(kategori, fiksturAdi, kayitliOkullar) {
+        const key = guvenliOkulAnahtari(fiksturAdi);
+        if (!key) return '';
+        const kayit = okulEslemeleriCache[kategori]?.[key] || '';
+        if (kayit && Array.isArray(kayitliOkullar?.[kayit]) && kayitliOkullar[kayit].length) return kayit;
+        return '';
+    }
+
+    async function okulEslemesiKaydet(kategori, ciftler) {
+        const updates = {};
+        for (const [fiksturAdi, kayitliOkul] of (ciftler || [])) {
+            const key = guvenliOkulAnahtari(fiksturAdi);
+            if (!key || !kayitliOkul || kayitliOkul === '__PUAN__') continue;
+            updates[key] = kayitliOkul;
+        }
+        if (!Object.keys(updates).length) return;
+        await db.ref('okulEslemeleri/'+kategori).update(updates);
+        okulEslemeleriCache[kategori] = { ...(okulEslemeleriCache[kategori] || {}), ...updates };
     }
 
     function htmlEscape(v) {
@@ -194,10 +248,6 @@
         }
         return current;
     }
-    function macOgrenciEtiketiniCoz(mac,etiket){
-        const raw=puanMetniNormalize(etiket),m=raw.match(/^(.*?)(\s+\([^()]*\))?$/);
-        return m?macOgrenciAdiniCoz(mac,m[1])+String(m[2]||''):macOgrenciAdiniCoz(mac,raw);
-    }
     function ogrenciGrupKimligi(v,mac=null) {
         const s=v?.secim||{};
         const ogr=macOgrenciAdiniCoz(mac,(s.ogr||'').split(' (')[0]);
@@ -343,6 +393,16 @@
         try {
             const oturum=JSON.parse(localStorage.getItem(JURI_OTURUM_KEY)||'null');
             if(!oturum)return null;
+            const bugun=yerelGunAnahtari();
+            const oturumGunu=oturum.lockedAt?yerelGunAnahtari(oturum.lockedAt):(oturum.gunKey||'');
+            if((oturumGunu&&oturumGunu!==bugun)||(oturum.gunKey&&/^\d{4}-\d{2}-\d{2}$/.test(oturum.gunKey)&&oturum.gunKey<bugun)){
+                localStorage.removeItem(JURI_OTURUM_KEY);
+                if(typeof secimler!=='undefined'&&(secimler.juri||secimler.juriAd)){
+                    secimler.juri='';secimler.juriAd='';secimleriKaydet();
+                }
+                if(firebaseBagli&&navigator.onLine)void juriCihazDurumunuOturumunuKapat(oturum,'yeni_gun_otomatik_kilit_kaldirildi');
+                return null;
+            }
             let degisti=false;
             if(!oturum.clientId){oturum.clientId=getClientId();degisti=true;}
             if(!oturum.oturumId){oturum.oturumId=juriOturumIdOlustur();degisti=true;}
@@ -689,11 +749,6 @@
         puanFirebaseDurumuGoster();
         void juriCihazDurumunuGuncelle();
     }
-    function puanFirebaseDurumunuTemizle(kayitId=''){
-        try{const old=puanFirebaseDurumuOku();if(!kayitId||!old?.kayitId||old.kayitId===kayitId)localStorage.removeItem(PUAN_FIREBASE_DURUM_KEY);}catch(_){}
-        if(!kayitId||puanFirebaseAnlikDurum?.kayitId===kayitId)puanFirebaseAnlikDurum=null;
-        puanFirebaseDurumuGoster();
-    }
     function puanDurumTarihiYaz(ts){
         const n=Number(ts||0);return n?new Date(n).toLocaleString('tr-TR'):'Tarih bilgisi yok';
     }
@@ -713,8 +768,14 @@
     const ADMIN_PUAN_BILDIRIM_OKUNDU_KEY='munazaraAdminMerkeziPuanBildirimOkunduAtV1';
     let adminMerkeziPuanBildirimleriCache=[];
     function puanBildirimGecmisiOku(){
-        try{const v=JSON.parse(localStorage.getItem(PUAN_BILDIRIM_GECMISI_KEY)||'[]');return Array.isArray(v)?v:[];}
-        catch(_){return [];}
+        try{
+            const v=JSON.parse(localStorage.getItem(PUAN_BILDIRIM_GECMISI_KEY)||'[]');
+            if(!Array.isArray(v))return [];
+            const bugun=yerelGunAnahtari();
+            const bugunkuler=v.filter(x=>Number(x?.updatedAt||0)>0&&yerelGunAnahtari(Number(x.updatedAt))===bugun);
+            if(bugunkuler.length!==v.length)localStorage.setItem(PUAN_BILDIRIM_GECMISI_KEY,JSON.stringify(bugunkuler));
+            return bugunkuler;
+        }catch(_){return [];}
     }
     function puanBildirimKaydiniEkle(kayit){
         const rows=puanBildirimGecmisiOku();
@@ -723,10 +784,6 @@
         rows.unshift({...kayit});
         localStorage.setItem(PUAN_BILDIRIM_GECMISI_KEY,JSON.stringify(rows.slice(0,25)));
     }
-    function puanBildirimOkunmamisSayisi(){
-        const readAt=Number(localStorage.getItem(PUAN_BILDIRIM_OKUNDU_KEY)||0);
-        return puanBildirimGecmisiOku().filter(x=>Number(x.updatedAt||0)>readAt).length;
-    }
     function adminPuanBildirimZamani(x){
         return Number(x?.updatedAt||x?.updatedClientAt||x?.puanGonderildiAt||x?.clientAt||x?.createdAt||0);
     }
@@ -734,13 +791,30 @@
         if(!adminYetkiliMi())return [];
         try{
             const kategoriler=['ORTAOKUL','LİSE'];
+            const bugun=yerelGunAnahtari();
             const snaps=await Promise.all(kategoriler.map(k=>db.ref('arsiv/juriSureOlaylari/'+k).limitToLast(300).once('value')));
             const rows=[];
-            snaps.forEach((snap,i)=>snap.forEach(ch=>{
-                const v=ch.val()||{},durum=String(v.durum||'');
-                if(v.islem!=='puan_kayit_aktarimi'&&!durum.startsWith('puan_')&&!v.puanKayitId)return;
-                rows.push({...v,kategori:v.kategori||kategoriler[i],logId:ch.key});
-            }));
+            const silinecekler=[];
+            snaps.forEach((snap,i)=>{
+                const kategori=kategoriler[i];
+                const deletes={};
+                snap.forEach(ch=>{
+                    const v=ch.val()||{},durum=String(v.durum||'');
+                    const stamp=adminPuanBildirimZamani(v);
+                    const kayitGunu=stamp>0?yerelGunAnahtari(stamp):'';
+                    if(kayitGunu&&kayitGunu<bugun){
+                        deletes[ch.key]=null;
+                        return;
+                    }
+                    if(v.islem!=='puan_kayit_aktarimi'&&!durum.startsWith('puan_')&&!v.puanKayitId)return;
+                    rows.push({...v,kategori:v.kategori||kategori,logId:ch.key});
+                });
+                if(Object.keys(deletes).length)silinecekler.push({kategori,deletes});
+            });
+            if(silinecekler.length&&firebaseBagli&&navigator.onLine){
+                void Promise.all(silinecekler.map(x=>db.ref('arsiv/juriSureOlaylari/'+x.kategori).update(x.deletes)))
+                    .catch(err=>console.warn('Önceki gün bildirimleri temizlenemedi:',err));
+            }
             rows.sort((a,b)=>adminPuanBildirimZamani(b)-adminPuanBildirimZamani(a));
             adminMerkeziPuanBildirimleriCache=rows;
             adminPuanBildirimPaneliniCiz();
@@ -801,10 +875,6 @@
         if(typeof ustGezinmeyiGuncelle==='function')ustGezinmeyiGuncelle();
     }
 
-    function puanDurumPaneliniKur(){
-        // Bildirimler artık geniş üst bantta değil, yönetici ekran gezinmesindeki zil düğmesinde açılır.
-        return document.getElementById('puanGuvenceBar');
-    }
     function puanDurumPaneliniGuncelle(){
         const old=document.getElementById('puanGuvenceBar');
         if(old)old.remove();
@@ -885,65 +955,6 @@
             yetki_hatasi:'Firebase yetki hatası',mac_kapali_arsiv_bekliyor:'Maç kapalı; arşiv doğrulaması bekliyor',
             sure_engeli_arsiv_bekliyor:'Süre sınırı nedeniyle resmî puana aktarılmadı'};
         return names[s]||s.replace(/_/g,' ');
-    }
-    function puanKuyrukDetayiniAc(){
-        const entries=Object.entries(offlineKuyrukGetir()).filter(([,x])=>x&&x.kayit);
-        if(!entries.length){puanGuvenceModaliniAc('Bekleyen puanlar','<div class="puan-guvence-empty">Bu cihazın gönderim kuyruğunda bekleyen puan bulunmuyor. Bu bilgi, taslakların resmî puan kaydına gönderildiği anlamına gelmez.</div>');return;}
-        const html=entries.map(([key,item])=>{
-            const r=item.kayit||{},s=r.secim||{},stamp=Number(item.puanGondermeAniClientAt||item.puanGondermeAni||item.queuedAt||r.localUpdatedAt||0);
-            return '<article class="puan-guvence-record"><div class="puan-guvence-record-head"><div><strong>'+htmlEscape(r.macEtiketi||r.mac||item.macId||'Maç bilgisi yok')+'</strong><span>'+htmlEscape(item.kategori||'')+' · '+htmlEscape(s.taraf||'')+'</span></div><b class="puan-guvence-state">'+htmlEscape(puanKuyrukDurumMetni(item))+'</b></div>'+
-                '<p><b>Öğrenci:</b> '+htmlEscape(s.ogr||'—')+' · <b>Okul:</b> '+htmlEscape(s.okul||'—')+'</p>'+
-                '<p><b>Jüri:</b> '+htmlEscape(s.juri||'—')+' '+htmlEscape(s.juriAd||'')+' · <b>Gönderim:</b> '+htmlEscape(puanDurumTarihiYaz(stamp))+'</p>'+
-                (item.lastError||item.reddedilmeNedeni?'<p class="puan-guvence-error"><b>Son hata:</b> '+htmlEscape(item.lastError||item.reddedilmeNedeni)+'</p>':'')+
-                puanKriterDetayiHtml(r)+'<div class="puan-guvence-record-foot">Kayıt anahtarı: '+htmlEscape(key)+' · Bu ekran kaydı değiştirmez.</div></article>';
-        }).join('');
-        puanGuvenceModaliniAc('Bekleyen puanların ayrıntısı ('+entries.length+')',html);
-    }
-    async function juriPuanGecmisiniAc(){
-        const clientId=getClientId();
-        const modalToken=puanGuvenceModaliniAc('Gönderdiğim puanlar','<div class="puan-guvence-empty">Bu cihazın geçmiş kayıtları Firebase’den okunuyor…</div>');
-        try{
-            const cats=['ORTAOKUL','LİSE'];
-            const snapshots=await Promise.all(cats.map(async kategori=>{
-                const values=await Promise.all([db.ref('puanlar/'+kategori).once('value'),db.ref('arsiv/juriPuanYedekleri/'+kategori).once('value')]);
-                return {kategori,live:values[0],archive:values[1]};
-            }));
-            if(modalToken!==puanGuvenceModalSurum||!document.getElementById('puanGuvenceModal'))return;
-            const rows=[],seen=new Set();
-            const add=(kategori,macId,key,record,source,state)=>{
-                if(!record?.secim||!record?.puanlar)return;
-                const recordClient=String(record.clientId||record.secim?.clientId||'');
-                if(!recordClient||recordClient!==clientId)return;
-                const stamp=Number(record.puanGondermeAniClientAt||record.puanGondermeAni||record.localUpdatedAt||record.yedekAt||record.createdAt||0);
-                const sig=Array.from({length:13},(_,i)=>record.puanlar?.[i]??record.puanlar?.[String(i)]??'').join(',');
-                const fingerprint=[kategori,macId,key,stamp,sig,!!record.reddedildi].join('|');
-                if(seen.has(fingerprint))return;seen.add(fingerprint);
-                rows.push({kategori,macId,record,source,state,stamp});
-            };
-            snapshots.forEach(({kategori,live,archive})=>{
-                live.forEach(ch=>{const r=ch.val();add(kategori,kayitMacId(r),ch.key,r,'Resmî puan kaydı','Firebase’e kaydedilmiş');});
-                archive.forEach(macNode=>macNode.forEach(recordNode=>{
-                    const root=recordNode.val()||{},mid=macNode.key,key=recordNode.key;
-                    if(root.sonDurum)add(kategori,mid,key,root.sonDurum,'Güncel yedek','Arşiv yedeği');
-                    if(root.reddedilen)add(kategori,mid,key,root.reddedilen,'Reddedilen / süre dışı','Resmî puana eklenmedi');
-                    if(root.bekleyen)add(kategori,mid,key,root.bekleyen,'Doğrulama bekleyen','İnceleme bekliyor');
-                    Object.entries(root.gecmis||{}).forEach(([historyKey,record])=>add(kategori,mid,key+'_'+historyKey,record,'Geçmiş kopyası',record?.reddedildi?'Resmî puana eklenmedi':'Arşiv geçmişi'));
-                }));
-            });
-            rows.sort((a,b)=>b.stamp-a.stamp);
-            const note='<div class="puan-guvence-note">Kayıtlar bu tarayıcının cihaz kimliğiyle eşleştirilir. Başka cihazdaki veya tarayıcı verisi temizlenmiş geçmiş bu listede görünmeyebilir. Liste salt okunurdur; Firebase kayıtlarına müdahale etmez.</div>';
-            if(!rows.length){puanGuvenceModaliniAc('Gönderdiğim puanlar',note+'<div class="puan-guvence-empty">Bu cihaz kimliğiyle eşleşen kayıt bulunamadı.</div>');return;}
-            const html=rows.map(x=>{
-                const r=x.record,s=r.secim||{};
-                return '<article class="puan-guvence-record"><div class="puan-guvence-record-head"><div><strong>'+htmlEscape(r.macEtiketi||r.mac||x.macId)+'</strong><span>'+htmlEscape(x.kategori)+' · '+htmlEscape(x.source)+'</span></div><b class="puan-guvence-state">'+htmlEscape(x.state)+'</b></div>'+
-                    '<p><b>Öğrenci:</b> '+htmlEscape(s.ogr||'—')+' · <b>Okul:</b> '+htmlEscape(s.okul||'—')+'</p>'+
-                    '<p><b>Jüri:</b> '+htmlEscape(s.juri||'—')+' '+htmlEscape(s.juriAd||'')+' · <b>Tarih:</b> '+htmlEscape(puanDurumTarihiYaz(x.stamp))+'</p>'+
-                    puanKriterDetayiHtml(r)+'</article>';
-            }).join('');
-            puanGuvenceModaliniAc('Gönderdiğim puanlar ('+rows.length+')',note+html);
-        }catch(err){
-            puanGuvenceModaliniAc('Gönderdiğim puanlar','<div class="puan-guvence-error">Geçmiş kayıtları okunamadı: '+htmlEscape(err?.message||err)+'<br>Firebase arşiv ve puan okuma izinlerini kontrol edin.</div>');
-        }
     }
     function firebasePuanKaydiEslesiyor(bulut,beklenen){
         if(!bulut||!beklenen)return false;
@@ -1336,183 +1347,6 @@
         anaMenu();
     }
 
-    async function veriYedekleriniHazirla(kategori){
-        const [pSnap,mSnap,pBakSnap,tBakSnap,sBakSnap]=await Promise.all([
-            db.ref('puanlar/'+kategori).once('value'),
-            db.ref('maclar/'+kategori).once('value'),
-            db.ref('arsiv/juriPuanYedekleri/'+kategori).once('value'),
-            db.ref('arsiv/konusmaSureYedekleri/'+kategori).once('value'),
-            db.ref('arsiv/macSureYedekleri/'+kategori).once('value')
-        ]);
-        const pBak=pBakSnap.val()||{},tBak=tBakSnap.val()||{},sBak=sBakSnap.val()||{};
-        const liveScores={},liveMatches={};
-        pSnap.forEach(c=>{
-            const v=c.val();if(!v?.secim||!v?.puanlar)return;
-            const mid=kayitMacId(v),natural=puanKayitKimligi(v.secim,mid);
-            if(!liveScores[mid])liveScores[mid]={};
-            liveScores[mid][natural]=v;
-        });
-        mSnap.forEach(c=>liveMatches[c.key]=c.val());
-        const updates={};let seedScore=0,seedTimer=0,seedSummary=0;
-        for(const [mid,rows] of Object.entries(liveScores)){
-            for(const [natural,v] of Object.entries(rows)){
-                if(pBak[mid]?.[natural]?.sonDurum)continue;
-                const base=`arsiv/juriPuanYedekleri/${kategori}/${mid}/${natural}`;
-                const y={...v,macId:mid,yedekClientAt:Date.now(),yedekOlayi:'mevcut_kayit_koruma'};
-                updates[base+'/sonDurum']=y;
-                updates[base+'/gecmis/'+String(Date.now()+seedScore)]=y;seedScore++;
-            }
-        }
-        for(const [mid,m] of Object.entries(liveMatches)){
-            for(const [timerId,v] of Object.entries(m?.konusmaSayaclari||{})){
-                if(tBak[mid]?.[timerId]?.sonDurum)continue;
-                const base=`arsiv/konusmaSureYedekleri/${kategori}/${mid}/${timerId}`;
-                const y={...v,macMeta:{id:mid,kategori,hukOkul:m.hukOkul||'',muhOkul:m.muhOkul||'',
-                    etiket:m.etiket||'',durum:m.durum||'acik',fiksturNo:m.fiksturNo||null,
-                    ogrenciKaynaklari:m.ogrenciKaynaklari||null},
-                    yedekClientAt:Date.now(),yedekOlayi:'mevcut_sayac_koruma'};
-                updates[base+'/sonDurum']=y;
-                updates[base+'/gecmis/'+String(Date.now()+seedTimer)]=y;seedTimer++;
-            }
-            if(m?.sureEsitlik&&!sBak[mid]?.sonDurum){
-                const base=`arsiv/macSureYedekleri/${kategori}/${mid}`;
-                const y={...m.sureEsitlik,yedekClientAt:Date.now(),yedekOlayi:'mevcut_mac_suresi_koruma'};
-                updates[base+'/sonDurum']=y;
-                updates[base+'/gecmis/'+String(Date.now()+seedSummary)]=y;seedSummary++;
-            }
-        }
-        if(Object.keys(updates).length)await db.ref().update(updates);
-        const scoreArchive={...pBak},timerArchive={...tBak},summaryArchive={...sBak};
-        for(const [path,value] of Object.entries(updates)){
-            const parts=path.split('/');
-            if(parts[1]==='juriPuanYedekleri'){
-                const mid=parts[3],natural=parts[4];
-                if(parts[5]==='sonDurum'){
-                    scoreArchive[mid]=scoreArchive[mid]||{};scoreArchive[mid][natural]=scoreArchive[mid][natural]||{};
-                    scoreArchive[mid][natural].sonDurum=value;
-                }
-            }else if(parts[1]==='konusmaSureYedekleri'){
-                const mid=parts[3],id=parts[4];
-                if(parts[5]==='sonDurum'){
-                    timerArchive[mid]=timerArchive[mid]||{};timerArchive[mid][id]=timerArchive[mid][id]||{};
-                    timerArchive[mid][id].sonDurum=value;
-                }
-            }else if(parts[1]==='macSureYedekleri'&&parts[4]==='sonDurum'){
-                const mid=parts[3];summaryArchive[mid]=summaryArchive[mid]||{};summaryArchive[mid].sonDurum=value;
-            }
-        }
-        const macIds=new Set([...Object.keys(liveScores),...Object.keys(liveMatches),
-            ...Object.keys(scoreArchive),...Object.keys(timerArchive),...Object.keys(summaryArchive)]);
-        const rows=[];
-        for(const mid of macIds){
-            const scores=Object.entries(scoreArchive[mid]||{}).filter(([_,x])=>x?.sonDurum?.secim&&x?.sonDurum?.puanlar);
-            const live=liveScores[mid]||{};
-            const missingScores=scores.filter(([id])=>!live[id]).length;
-            const timers=Object.entries(timerArchive[mid]||{}).filter(([_,x])=>x?.sonDurum?.baslangicAt);
-            const currentTimers=liveMatches[mid]?.konusmaSayaclari||{};
-            const missingTimers=timers.filter(([id])=>!currentTimers[id]).length;
-            const summary=summaryArchive[mid]?.sonDurum||null;
-            const missingSummary=!!(summary&&!liveMatches[mid]?.sureEsitlik);
-            const sample=scores[0]?.[1]?.sonDurum?.secim||{};
-            const meta=timers[0]?.[1]?.sonDurum?.macMeta||{};
-            rows.push({kategori,macId:mid,etiket:liveMatches[mid]?.etiket||meta.etiket||
-                (sample.hukOkul&&sample.muhOkul?macEtiketi(sample.hukOkul,sample.muhOkul):mid),
-                scoreCount:scores.length,missingScores,timerCount:timers.length,missingTimers,
-                missingSummary,hasBackups:scores.length+timers.length+(summary?1:0)>0});
-        }
-        rows.sort((a,b)=>a.etiket.localeCompare(b.etiket,'tr'));
-        return {kategori,rows,seedScore,seedTimer,seedSummary};
-    }
-
-    async function renderVeriKurtarma(){
-        if(!adminYetkiliMi())return alert('Bu bölüm yalnızca yönetici tarafından açılabilir.');
-        dinleyicileriTemizle();
-        document.getElementById('app').innerHTML=`<div class="card" style="max-width:1100px;">
-            <h2>🛟 Puan ve Süre Yedekleri</h2>
-            <div class="puanlama-bilgi">Bu ekran mevcut puan ve süreleri yedekler. Eksik kayıtları Firebase arşivinden geri yükler; var olan puanların, sayaçların ve resmî sonuçların üzerine yazmaz. İlk açılışta mevcut veriler için başlangıç yedeği hazırlanır.</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn" style="width:auto;background:#1d4ed8" onclick="renderVeriKurtarma()">↻ Yedekleri tara</button>
-                <button class="btn" style="width:auto;background:#475569" onclick="renderYoneticiMenu()">← Yönetici menüsü</button>
-            </div>
-            <div id="veriKurtarmaDurum" class="puanlama-bilgi">ORTAOKUL ve LİSE kayıtları taranıyor…</div>
-            <div id="veriKurtarmaListe"></div>
-        </div>`;
-        const host=document.getElementById('veriKurtarmaListe'),durum=document.getElementById('veriKurtarmaDurum');
-        try{
-            const results=await Promise.all(['ORTAOKUL','LİSE'].map(veriYedekleriniHazirla));
-            if(!host||!durum)return;
-            const total=results.reduce((n,x)=>n+x.rows.length,0);
-            const backed=results.reduce((n,x)=>n+x.rows.filter(r=>r.hasBackups).length,0);
-            const missing=results.reduce((n,x)=>n+x.rows.reduce((a,r)=>a+r.missingScores+r.missingTimers+(r.missingSummary?1:0),0),0);
-            const seeded=results.reduce((n,x)=>n+x.seedScore+x.seedTimer+x.seedSummary,0);
-            durum.innerHTML=`Tarama tamamlandı. ${backed}/${total} maç için yedek bulundu · ${missing} eksik kayıt · ${seeded} mevcut kayıt için ilk yedek oluşturuldu.`;
-            let html='';
-            for(const group of results){
-                html+=`<h3>${group.kategori}</h3><div style="overflow-x:auto"><table class="tutanak-table"><tr><th>Maç</th><th>Yedek Puan</th><th>Eksik Puan</th><th>Yedek Süre</th><th>Eksik Süre</th><th>İşlem</th></tr>`;
-                for(const r of group.rows){
-                    const missing=r.missingScores+r.missingTimers+(r.missingSummary?1:0);
-                    html+=`<tr><td>${htmlEscape(r.etiket)}</td><td>${r.scoreCount}</td><td class="${r.missingScores?'jury-missing':'jury-ok'}">${r.missingScores}</td><td>${r.timerCount+(r.missingSummary?1:0)}</td><td class="${missing?'jury-missing':'jury-ok'}">${r.missingTimers+(r.missingSummary?1:0)}</td><td>${missing?`<button class="btn" style="padding:7px;margin:0;background:#0f766e" onclick="veriYedegindenKurtar('${group.kategori}','${r.macId}')">Eksikleri kurtar</button>`:'—'}</td></tr>`;
-                }
-                html+='</table></div>';
-            }
-            host.innerHTML=html||'<div class="puanlama-bilgi">Henüz puan veya süre yedeği bulunmuyor.</div>';
-        }catch(err){
-            if(durum)durum.textContent='Yedek taraması başarısız: '+String(err?.message||err);
-        }
-    }
-
-    async function veriYedegindenKurtar(kategori,macId){
-        if(!adminYetkiliMi())return alert('Yönetici yetkisi gerekiyor.');
-        if(!navigator.onLine||!firebaseBagli)return alert('Yedekten kurtarma için Firebase bağlantısı gerekir.');
-        if(!confirm('Eksik kayıtlar yedekten geri yüklenecek. Mevcut puanlar, süreler ve sonuçlar değiştirilmeyecek. Devam edilsin mi?'))return;
-        let puan=0,sayac=0,toplamSure=0;
-        try{
-            const base=`arsiv/juriPuanYedekleri/${kategori}/${macId}`;
-            const tBase=`arsiv/konusmaSureYedekleri/${kategori}/${macId}`;
-            const [pSnap,tSnap,sSnap,mSnap]=await Promise.all([
-                db.ref(base).once('value'),db.ref(tBase).once('value'),
-                db.ref(macSureYedekYolu(kategori,macId)+'/sonDurum').once('value'),
-                db.ref(`maclar/${kategori}/${macId}`).once('value')
-            ]);
-            const pItems=pSnap.val()||{},tItems=tSnap.val()||{},summary=sSnap.val()||null;
-            const scoreEntries=Object.entries(pItems).filter(([_,x])=>x?.sonDurum?.secim&&x?.sonDurum?.puanlar);
-            const timerEntries=Object.entries(tItems).filter(([_,x])=>x?.sonDurum?.baslangicAt);
-            const scoreSample=scoreEntries[0]?.[1]?.sonDurum;
-            const timerSample=timerEntries[0]?.[1]?.sonDurum;
-            const seed=timerSample?.macMeta|| (scoreSample?.secim?.hukOkul&&scoreSample?.secim?.muhOkul?{
-                id:macId,kategori,hukOkul:scoreSample.secim.hukOkul,muhOkul:scoreSample.secim.muhOkul,
-                etiket:macEtiketi(scoreSample.secim.hukOkul,scoreSample.secim.muhOkul),durum:'acik'}:null);
-            let liveMac=mSnap.val();
-            if(!liveMac&&seed){
-                const restored=await db.ref(`maclar/${kategori}/${macId}`).transaction(cur=>cur||{
-                    ...seed,id:macId,kategori,durum:['acik','kapali','iptal'].includes(seed.durum)?seed.durum:'acik',
-                    createdAt:Date.now(),updatedAt:Date.now(),restoredFromArchive:true,restoredAt:Date.now()
-                },undefined,false);
-                liveMac=restored.snapshot?.val()||null;
-            }
-            for(const [natural,x] of scoreEntries){
-                const target=db.ref(`puanlar/${kategori}/${natural}`);
-                const result=await target.transaction(cur=>cur||{...x.sonDurum,restoredFromArchive:true,restoredAt:Date.now()},undefined,false);
-                if(result.committed)puan++;
-            }
-            for(const [timerId,x] of timerEntries){
-                const target=db.ref(`maclar/${kategori}/${macId}/konusmaSayaclari/${timerId}`);
-                const result=await target.transaction(cur=>cur||{...x.sonDurum,restoredFromArchive:true,restoredAt:Date.now()},undefined,false);
-                if(result.committed)sayac++;
-            }
-            if(summary?.ogrenciler){
-                const result=await db.ref(`maclar/${kategori}/${macId}`).transaction(cur=>{
-                    if(!cur||cur.sureEsitlik)return cur;
-                    cur.sureEsitlik={...summary,restoredFromArchive:true,restoredAt:Date.now()};
-                    return cur;
-                },undefined,false);
-                if(result.committed)toplamSure++;
-            }
-            alert(`Kurtarma tamamlandı. Geri yüklenen: ${puan} jüri puanı, ${sayac} öğrenci sayacı, ${toplamSure} maç süre toplamı. Var olan kayıtlar değiştirilmedi.`);
-            await renderVeriKurtarma();
-        }catch(err){alert('Yedekten kurtarma tamamlanamadı: '+String(err?.message||err));}
-    }
-
     function renderYoneticiMenu() {
         if(!adminYetkiliMi()) return sifreliModulKontrol('yonetici');
         dinleyicileriTemizle();
@@ -1532,29 +1366,20 @@
                         <header><span class="admin-group-icon">🏆</span><div><h2>Turnuva Planlama</h2><p>Maçların ve resmî takvimin yönetimi</p></div></header>
                         <div class="admin-tool-grid">
                             <button class="admin-tool-card primary" onclick="renderYoneticiCanliPanel()"><span class="admin-tool-icon">🏆</span><span><b>Maç Yönetimi</b><small>Jüri puanlarını izle, sonuçları kesinleştir ve maçları yönet.</small></span><i>→</i></button>
-                            <button class="admin-tool-card" onclick="yoneticiManuelMacEkleEkraniAc()"><span class="admin-tool-icon">＋</span><span><b>Yeni / Manuel Maç</b><small>İki okul seçerek yeni karşılaşma oluştur.</small></span><i>→</i></button>
                             <button class="admin-tool-card" onclick="renderTurnuva()"><span class="admin-tool-icon">📅</span><span><b>Fikstür ve Görevlendirmeler</b><small>Maç takvimi, jüri ve öğretmen görevlendirmeleri.</small></span><i>→</i></button>
                         </div>
-                        <details class="admin-advanced-tools">
-                            <summary>İleri düzey fikstür işlemleri</summary>
-                            <p>Boş #35 karşılaşmasını rakiple eşleştirme veya fikstürde zorunlu bir düzeltme gerektiğinde kullanın.</p>
-                            <button type="button" onclick="renderFiksturIstisnaYonetimi()">Özel eşleştirme ve manuel BAY ataması →</button>
-                        </details>
                     </section>
 
                     <section class="admin-dashboard-group group-participants">
-                        <header><span class="admin-group-icon">👥</span><div><h2>Katılımcı Yönetimi</h2><p>Okullar, öğrenciler ve jüri işlemleri</p></div></header>
+                        <header><span class="admin-group-icon">👥</span><div><h2>Katılımcı Yönetimi</h2><p>Okullar ve öğrenciler</p></div></header>
                         <div class="admin-tool-grid">
                             <button class="admin-tool-card" onclick="renderOgrenci()"><span class="admin-tool-icon">🏫</span><span><b>Okullar ve Öğrenciler</b><small>Öğrenci kayıtları, ad düzenleme ve Excel aktarma.</small></span><i>→</i></button>
-                            <button class="admin-tool-card" onclick="renderJuriCanliTakip()"><span class="admin-tool-icon">📡</span><span><b>Canlı Jüri Takibi</b><small>1., 2. ve 3. jürinin bağlantısını, kuyruklarını ve son puan durumlarını tek ekranda izle.</small></span><i>→</i></button>
-                            <button class="admin-tool-card" onclick="renderJuriSureLoglari()"><span class="admin-tool-icon">🧾</span><span><b>Jüri / Süre İşlem Günlüğü</b><small>Puan gönderimleri, süre engelleri ve işlem geçmişi.</small></span><i>→</i></button>
                         </div>
                     </section>
 
                     <section class="admin-dashboard-group group-results">
-                        <header><span class="admin-group-icon">📊</span><div><h2>Puan ve Sonuçlar</h2><p>Değerlendirme, yedek ve raporlar</p></div></header>
+                        <header><span class="admin-group-icon">📊</span><div><h2>Puan ve Sonuçlar</h2><p>Değerlendirme ve raporlar</p></div></header>
                         <div class="admin-tool-grid">
-                            <button class="admin-tool-card" onclick="renderVeriKurtarma()"><span class="admin-tool-icon">🛟</span><span><b>Puan ve Süre Yedekleri</b><small>Eksik kayıtları mevcut verinin üzerine yazmadan kurtar.</small></span><i>→</i></button>
                             <button class="admin-tool-card" onclick="showReport()"><span class="admin-tool-icon">📄</span><span><b>Özel Sonuçlar ve Tutanak</b><small>Jüri/öğrenci puanları, Excel ve PDF raporları.</small></span><i>→</i></button>
                         </div>
                     </section>
@@ -1567,105 +1392,6 @@
             </main>`;
         puanFirebaseDurumuGoster();
         void adminPuanBildirimleriniYukle();
-    }
-
-    async function juriPuanArsivGecmisiniYukle(){
-        if(!adminYetkiliMi())return;
-        const host=document.getElementById('juriPuanGecmisGovde');if(!host)return;
-        host.textContent='Firebase puan arşivleri okunuyor…';
-        try{
-            const cats=['ORTAOKUL','LİSE'];
-            const snaps=await Promise.all(cats.map(k=>db.ref('arsiv/juriPuanYedekleri/'+k).once('value')));
-            const rows=[],seen=new Set();
-            snaps.forEach((snap,ci)=>{
-                const kategori=cats[ci];
-                snap.forEach(macNode=>{
-                    macNode.forEach(kayitNode=>{
-                        const root=kayitNode.val()||{};
-                        const add=(record,source,key)=>{
-                            if(!record?.secim||!record?.puanlar)return;
-                            const fingerprint=[kategori,macNode.key,kayitNode.key,source,key||''].join('|');
-                            if(seen.has(fingerprint))return;
-                            seen.add(fingerprint);
-                            rows.push({kategori,macId:macNode.key,source,record});
-                        };
-                        if(root.sonDurum)add(root.sonDurum,'Güncel yedek','');
-                        if(root.reddedilen)add(root.reddedilen,'Süre/işlem nedeniyle arşivlenen','');
-                        if(root.bekleyen)add(root.bekleyen,'Süre doğrulaması bekliyor','');
-                        Object.entries(root.gecmis||{}).forEach(([key,record])=>add(record,'Geçmiş kaydı',key));
-                    });
-                });
-            });
-            rows.sort((a,b)=>{
-                const ta=Number(a.record.puanGondermeAniClientAt||a.record.puanGondermeAni||a.record.localUpdatedAt||a.record.yedekAt||a.record.createdAt||0);
-                const tb=Number(b.record.puanGondermeAniClientAt||b.record.puanGondermeAni||b.record.localUpdatedAt||b.record.yedekAt||b.record.createdAt||0);
-                return tb-ta;
-            });
-            if(!rows.length){host.textContent='Firebase arşivinde henüz jüri puanı bulunmuyor.';return;}
-            const html=rows.map(x=>{
-                const r=x.record,sec=r.secim||{},raw=r.puanlar||{};
-                const stamp=Number(r.puanGondermeAniClientAt||r.puanGondermeAni||r.localUpdatedAt||r.yedekAt||r.createdAt||0);
-                const date=stamp?new Date(stamp).toLocaleString('tr-TR'):'Tarih bilgisi yok';
-                const values=Array.from({length:13},(_,i)=>raw[i]??raw[String(i)]??'—');
-                const total=values.reduce((sum,value)=>sum+(Number.isFinite(Number(value))?Number(value):0),0);
-                const criteria=values.map((value,i)=>htmlEscape((i+1)+'. '+(krit[i]?.t||'Kriter '+(i+1))+': '+value)).join('<br>');
-                const state=r.reddedildi?'Resmî puana eklenmedi':(r.queueStatus||r.yedekOlayi||r.durum||'Arşiv kaydı');
-                return '<tr><td style="white-space:nowrap">'+htmlEscape(date)+'</td><td>'+htmlEscape(x.kategori)+'<br>'+htmlEscape(r.macEtiketi||r.mac||x.macId)+'</td><td>'+htmlEscape(sec.okul||'—')+'<br><b>'+htmlEscape(sec.ogr||'—')+'</b></td><td>'+htmlEscape(sec.juri||'—')+'<br>'+htmlEscape(sec.juriAd||'')+'</td><td>'+htmlEscape(x.source)+'<br>'+htmlEscape(state)+'</td><td style="text-align:left;min-width:320px">'+criteria+'<b style="display:block;margin-top:6px;color:#facc15">Toplam: '+total+'/100</b></td></tr>';
-            }).join('');
-            host.innerHTML='<div style="font-size:12px;color:#94a3b8;margin-bottom:8px">'+rows.length+' tarihsel kayıt bulundu.</div><div style="overflow:auto"><table class="tutanak-table" style="min-width:1250px"><thead><tr><th>Tarih</th><th>Kategori / maç</th><th>Okul / öğrenci</th><th>Jüri</th><th>Arşiv kaynağı / durum</th><th>13 kriter ve toplam</th></tr></thead><tbody>'+html+'</tbody></table></div>';
-        }catch(err){
-            host.className='puanlama-bilgi hata';
-            host.textContent='Geriye dönük jüri puan arşivi okunamadı: '+String(err?.message||err)+' · Firebase arşiv okuma yetkisini kontrol edin.';
-        }
-    }
-
-    async function renderJuriSureLoglari(){
-        if(!adminYetkiliMi())return sifreliModulKontrol('yonetici');
-        dinleyicileriTemizle();
-        document.getElementById('app').innerHTML=`<div class="card" style="max-width:1250px;">
-            <h2>Jüri / Süre İşlem Günlüğü</h2>
-            <div class="puanlama-bilgi">Bu bölüm jüri puanlama ekranı açılışlarını, puan gönderim/geri okuma hatalarını, çevrimdışı aktarım kuyruğunu, süre engellerini ve isteğe bağlı sıfırlamaları gösterir. “Puanlar gönderildi” yalnızca Firebase geri okuma doğrulaması başarılıysa kullanılır. Kuyrukta, hata veya doğrulama bekleyen kayıtları maç sonuçlandırılmadan önce inceleyin.</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">
-                <button class="btn" style="width:auto;background:#1d4ed8" onclick="renderJuriSureLoglari()">↻ Günlüğü yenile</button>
-                <button class="btn" style="width:auto;background:#475569" onclick="renderYoneticiMenu()">← Yönetici menüsü</button>
-                <button class="btn" style="width:auto;background:#0f766e" onclick="juriPuanArsivGecmisiniYukle()">↻ Geriye dönük puan arşivini yenile</button>
-            </div>
-            <div id="juriSureLogGovde" class="puanlama-bilgi">İşlem kayıtları yükleniyor…</div>
-            <h3 style="margin-top:24px">Geriye Dönük Jüri Puan Kayıtları</h3>
-            <div class="puanlama-bilgi">Resmî puanlar, güncellenmiş kayıtların geçmiş kopyaları, süre nedeniyle resmî kayda alınmayan puanlar ve doğrulama bekleyen kayıtlar. Arşivdeki puanlar resmî puanı otomatik değiştirmez.</div>
-            <div id="juriPuanGecmisGovde" class="puanlama-bilgi">Puan arşivi yükleniyor…</div>
-        </div>`;
-        const host=document.getElementById('juriSureLogGovde');
-        void juriPuanArsivGecmisiniYukle();
-        try{
-            const cats=['ORTAOKUL','LİSE'];
-            const snaps=await Promise.all(cats.map(k=>db.ref(`arsiv/juriSureOlaylari/${k}`).limitToLast(500).once('value')));
-            const rowMap=new Map();
-            snaps.forEach((snap,i)=>snap.forEach(ch=>{
-                const v={...ch.val(),kategori:ch.val()?.kategori||cats[i],logId:ch.key};
-                rowMap.set(`${v.kategori}/${v.logId}`,v);
-            }));
-            juriSureAuditKuyruguGetir().forEach(item=>rowMap.set(`${item.kategori}/${item.logId}`,
-                {...item.kayit,kategori:item.kategori,logId:item.logId,durum:item.kayit?.durum||'aktarim_bekliyor',syncDurumu:'bekliyor'}));
-            const rows=Array.from(rowMap.values());
-            rows.sort((a,b)=>Number(b.queuedAt||b.updatedAt||b.createdAt||b.clientAt||b.updatedClientAt||0)-Number(a.queuedAt||a.updatedAt||a.createdAt||a.clientAt||a.updatedClientAt||0));
-            if(!rows.length){host.textContent='Henüz jüri/süre işlem günlüğü bulunmuyor. Bu sürümden itibaren açılış, süre engeli, sıfırlama uygulaması ve iptal bilgileri burada birikir.';return;}
-            const tarih=v=>{const n=Number(v.queuedAt||v.updatedAt||v.createdAt||v.clientAt||v.updatedClientAt||0);return n?new Date(n).toLocaleString('tr-TR'):'Tarih bekleniyor';};
-            const evetHayir=v=>v===true?'Evet':v===false?'Hayır':'—';
-            const html=rows.map(v=>{
-                const puanHam=v.puanVerisi||v.puanlar||{};
-                const puanDetayi=Array.from({length:13},(_,i)=>puanHam[i]??puanHam[String(i)]??null);
-                const puanToplamiLog=puanDetayi.reduce((n,x)=>n+(Number.isFinite(Number(x))?Number(x):0),0);
-                const puanDetayiMetni=puanDetayi.some(x=>x!==null)
-                    ?'Kriterler: '+puanDetayi.map((x,i)=>(i+1)+'. '+(krit[i]?.t||'Kriter '+(i+1))+': '+(x===null?'—':x)).join(' · ')+' · Toplam: '+puanToplamiLog+'/100'
-                    :'';
-                const details=[puanDetayiMetni,v.reddedilenPuanArsivlendi?'Puan resmî tabloya eklenmeden arşivlendi':'',v.sebep?`Gerekçe: ${v.sebep}`:'',v.hata?`Hata: ${v.hata}`:'',v.puanKuyrukHatasi?`Kuyruk hatası: ${v.puanKuyrukHatasi}`:'',v.firebaseHatasiKodu?`Firebase kodu: ${v.firebaseHatasiKodu}`:'',v.puanGondermeEngelNedeni?`Gönderim engeli: ${v.puanGondermeEngelNedeni}`:'',v.queueStatus?`Kuyruk durumu: ${v.queueStatus}`:'',v.kayitId?`Kayıt: ${v.kayitId}`:'',v.yedekHatasi?`İkincil yedek hatası: ${v.yedekHatasi}`:'',v.iptalNedeni?`İptal: ${v.iptalNedeni}`:'',v.sifirlamaDurumu?`Sıfırlama durumu: ${v.sifirlamaDurumu}`:'',v.kaynakEkran?`Kaynak: ${v.kaynakEkran}`:'',v.syncDurumu==='bekliyor'?'Denetim kaydı aktarım bekliyor':'' ].filter(Boolean).join(' · ');
-                const state=String(v.durum||'—');
-                const color=state==='uygulandi'||state==='acildi'||state.startsWith('puanlar_gonderildi')?'#34d399':state.includes('engellendi')||state.includes('hata')||state.includes('kuyru')||state==='basarisiz'?'#fca5a5':state==='iptal_edildi'?'#fbbf24':'#cbd5e1';
-                return `<tr><td style="white-space:nowrap">${htmlEscape(tarih(v))}</td><td>${htmlEscape(v.islem||'—')}</td><td>${htmlEscape(v.kategori||'—')}<br>${htmlEscape(v.macEtiketi||v.macId||'—')}</td><td>${htmlEscape(v.okul||'—')}<br><b>${htmlEscape(v.ogrenci||'—')}</b> · ${htmlEscape(v.taraf||'—')}</td><td>${htmlEscape(v.juri||'—')}<br>${htmlEscape(v.juriAd||'')}</td><td style="font-weight:800;color:${color}">${htmlEscape(state)}</td><td>${evetHayir(v.sifirlamaKullanildi)}</td><td style="min-width:260px;white-space:normal">${htmlEscape(details||v.hata||'—')}</td></tr>`;
-            }).join('');
-            host.innerHTML=`<div style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Son ${rows.length} kayıt gösteriliyor (kategori başına en fazla 500 kayıt; çevrimdışı yerel kayıtlar varsa aktarım bekliyor olarak görünür).</div><div style="overflow:auto"><table class="tutanak-table" style="min-width:1100px"><thead><tr><th>Tarih</th><th>İşlem</th><th>Kategori / Maç</th><th>Okul / Öğrenci</th><th>Jüri</th><th>Sonuç</th><th>Sıfırlama kullanıldı mı?</th><th>Gerekçe / ayrıntı</th></tr></thead><tbody>${html}</tbody></table></div>`;
-        }catch(err){host.className='puanlama-bilgi hata';host.textContent='Jüri/süre işlem günlüğü okunamadı: '+String(err?.message||err)+' · Firebase arşiv okuma iznini kontrol edin.';}
     }
 
     function renderHakkinda() {

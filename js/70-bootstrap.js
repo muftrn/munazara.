@@ -10,11 +10,22 @@
             void juriCihazDurumunuGuncelle(true);
         }
     });
+    function yeniGunJuriKilidiKontrol(){
+        const oncekiVar=!!(secimler.juri||secimler.juriAd);
+        const aktif=juriOturumuGetir();
+        if(oncekiVar&&!aktif&&document.getElementById('juriOturumPanel')&&typeof renderPuanlamaSecim==='function'){
+            renderPuanlamaSecim();
+        }
+    }
+
     setInterval(()=>{
+        yeniGunJuriKilidiKontrol();
         offlineKuyruguGonder();
         void juriSureAuditKuyrugunuGonder();
         void juriCihazDurumunuGuncelle();
     },15000);
+    window.addEventListener('focus',yeniGunJuriKilidiKontrol);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)yeniGunJuriKilidiKontrol();});
 
     window.onload=function(){
         const oturum=juriOturumuGetir();
