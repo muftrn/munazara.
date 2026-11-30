@@ -109,9 +109,11 @@
             .sort((a,b)=>Number(b.updatedAt||b.createdAt||b.clientAt||b.updatedClientAt||0)-
                          Number(a.updatedAt||a.createdAt||a.clientAt||a.updatedClientAt||0));
         if(!sorunlar.length){
-            host.innerHTML='<h3 style="margin:0 0 8px;color:var(--text-main);">✅ Jüri Puan Aktarımı</h3><div class="puanlama-bilgi">Son 200 denetim kaydında bekleyen veya başarısız puan aktarımı görünmüyor.</div>';
+            host.className='ops-transfer-ok';
+            host.innerHTML='<span>✅ <b>Jüri Puan Aktarımı:</b> Bekleyen veya başarısız puan gönderimi görünmüyor.</span>';
             return;
         }
+        host.className='kriter-card ops-transfer-warn';
         const rows=sorunlar.slice(0,12).map(v=>{
             const at=Number(v.queuedAt||v.updatedAt||v.createdAt||v.clientAt||v.updatedClientAt||0);
             const tarih=at?new Date(at).toLocaleString('tr-TR'):'Tarih bekleniyor';
@@ -138,30 +140,52 @@
         yoneticiResmiFiksturDurumu=null;
         dinleyicileriTemizle();
         document.getElementById('app').innerHTML = `
-            <div class="card" style="max-width:1200px;">
-                <h2>Yönetici Canlı Operasyon Paneli</h2>
-                <div class="btn-grid" style="grid-template-columns:1fr 1fr;margin-bottom:15px;">
-                    <button class="btn kat-btn ${secimler.kategori==='ORTAOKUL'?'btn-active':''}" onclick="katSec(this,'ORTAOKUL','canli')">ORTAOKUL</button>
-                    <button class="btn kat-btn ${secimler.kategori==='LİSE'?'btn-active':''}" onclick="katSec(this,'LİSE','canli')">LİSE</button>
-                </div>
+            <main class="page-shell ops-page">
+                <header class="page-head-bar">
+                    <div>
+                        <div class="home-eyebrow">CANLI OPERASYON</div>
+                        <h1>Maç Yönetimi</h1>
+                        <p>Jüri puanlarını izleyin, sonuçları kesinleştirin ve maç kayıtlarını yönetin.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <div class="seg-tabs" role="group" aria-label="Kategori seçimi">
+                            <button class="seg-tab ${secimler.kategori==='ORTAOKUL'?'is-active':''}" onclick="katSec(this,'ORTAOKUL','canli')">ORTAOKUL</button>
+                            <button class="seg-tab ${secimler.kategori==='LİSE'?'is-active':''}" onclick="katSec(this,'LİSE','canli')">LİSE</button>
+                        </div>
+                    </div>
+                </header>
+
                 <div id="liveMetrics" class="admin-summary-grid"></div>
-                <div id="puanAktarimSorunlari" class="kriter-card" style="margin:0 0 14px;"></div>
-                <div class="kriter-card"><h3 style="margin-top:0;color:var(--text-main);">Maçlar · Canlı Puanlar ve 3/3 Jüri Durumu</h3>
-                  <div class="sure-hint"><b>Ön sonuç otomatik açıklanır.</b> Üç jüri ve öğrenci kadrosu tamamlandığında galip ve puanlar jüri ekranlarında görünür; bu aşamada maç kapanmaz ve fikstüre işlenmez. Sen daha sonra <b>Sonucu Kesinleştir</b> diyerek resmî sonucu kaydedersin. Eşitlikte konuşma süresi/son savunma kuralları uygulanır. <b>Geriye dönük süre düzeltmesi galibi değiştirmez.</b> İstisnai işlemler gelişmiş menüdedir.</div>
-                   <div class="live-filter-bar no-print"><input id="liveMatchSearch" placeholder="Maç numarası veya okul ara..." oninput="yoneticiTabloFiltresiniGuncelle()" aria-label="Maç ara"><label><input id="iptalGoster" type="checkbox" style="width:auto;margin:0 5px 0 0;" onchange="yoneticiTabloFiltresiniGuncelle()">İptal edilenleri göster</label></div>
-                  <div class="btn-grid no-print" style="grid-template-columns:1fr 1fr;gap:7px;margin:8px 0;">
-                    <button id="liveViewAktif" class="btn" style="margin:0;padding:8px" onclick="yoneticiMacGorunumuSec('aktif')">Aktif Maçlar</button>
-                    <button id="liveViewArsiv" class="btn" style="margin:0;padding:8px" onclick="yoneticiMacGorunumuSec('arsiv')">Arşiv</button>
-                  </div>
-                  <div class="sure-hint">Aktif maçlar en yakın tarih ve saate göre sıralanır. Sonucu kesinleşen veya kapatılan maçlar <b>Arşiv</b> sekmesine taşınır; puan, süre ve sonuçlar silinmez. <b>BAY</b> bir jüri karşılaşması değildir; bu listede maç olarak yer almaz, Fikstür Yönetimi'nde ayrı BAY satırı olarak görünür.</div>
-                  <div id="liveMatches" style="overflow-x:auto;">Yükleniyor...</div></div>
+                <div id="puanAktarimSorunlari" class="ops-transfer-ok">Jüri puan aktarım durumu kontrol ediliyor…</div>
+
+                <section class="ops-panel">
+                    <div class="ops-toolbar no-print">
+                        <div class="seg-tabs" role="tablist" aria-label="Maç görünümü">
+                            <button id="liveViewAktif" class="seg-tab is-active" onclick="yoneticiMacGorunumuSec('aktif')">Aktif Maçlar</button>
+                            <button id="liveViewArsiv" class="seg-tab" onclick="yoneticiMacGorunumuSec('arsiv')">Arşiv</button>
+                        </div>
+                        <div class="ops-search-group">
+                            <input id="liveMatchSearch" class="directory-search" placeholder="Maç no veya okul ara..." oninput="yoneticiTabloFiltresiniGuncelle()" aria-label="Maç ara">
+                            <label class="ops-check-pill"><input id="iptalGoster" type="checkbox" onchange="yoneticiTabloFiltresiniGuncelle()">İptal edilenler</label>
+                        </div>
+                    </div>
+                    <div class="ops-note">3/3 jüri tamamlandığında ön sonuç jüri ekranında görünür; maçı kapatmak ve fikstüre işlemek için <b>Sonucu Kesinleştir</b>’i kullanın.</div>
+                    <div id="liveMatches" class="ops-table-wrap">Yükleniyor...</div>
+                </section>
+
                 <div id="sureModalHost" class="no-print"></div>
-                <div class="no-print" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                    <button class="btn" style="background:var(--primary);border:none;" onclick="yedekJsonIndir()">⬇ JSON Yedeği İndir</button>
-                    <button class="btn" style="background:var(--success);border:none;" onclick="firebaseArsivYedegiAl(false)">☁ Firebase Arşivine Yedekle</button>
-                </div>
-                <button class="btn" style="background:#475569" onclick="anaMenu()">← Ana Menü</button>
-            </div>`;
+
+                <footer class="page-footer-bar no-print">
+                    <div class="page-footer-group">
+                        <button class="btn-secondary-inline" onclick="renderYoneticiMenu()">← Yönetici Paneli</button>
+                        <button class="btn-secondary-inline" onclick="anaMenu()">← Ana Menü</button>
+                    </div>
+                    <div class="page-footer-group">
+                        <button class="btn-pill-action" onclick="yedekJsonIndir()">⬇ JSON Yedek</button>
+                        <button class="btn-pill-action is-green" onclick="firebaseArsivYedegiAl(false)">☁ Bulut Yedek</button>
+                    </div>
+                </footer>
+            </main>`;
         let skorlar=[], maclar={}, okullar={};
         const render=()=>{yoneticiSonPanelVerileri=[skorlar,maclar,okullar];canliPaneliCiz(skorlar,maclar,okullar);};
         const pRef=db.ref('puanlar/'+secimler.kategori); pRef.on('value',s=>{skorlar=snapshotKayitlariniTekillestir(s);render();}); aktifCanliPanelRefs.push(pRef);
@@ -500,8 +524,8 @@
         const search=skorEslesmeAnahtari(document.getElementById('liveMatchSearch')?.value||'');
         const iptalGoster=document.getElementById('iptalGoster')?.checked||false;
         const bulunan=gorunen.filter(r=>(iptalGoster||r.m.durum!=='iptal')&&(!search||skorEslesmeAnahtari((r.m.fiksturNo||'')+' '+(r.m.etiket||macEtiketi(r.m.hukOkul,r.m.muhOkul))).includes(search)));
-        const but=(text,cb,bg,disabled=false)=>`<button class="btn" style="padding:7px;margin:3px 0;background:${bg}" ${disabled?'disabled':''} onclick="${cb}">${text}</button>`;
-        let html='<table class="tutanak-table"><tr><th>Maç</th><th>Durum</th><th>3/3 Tam</th><th>Kayıtlı Puan (H / M)</th><th>Süre (H / M)</th><th>Sonuç</th><th>Yönetici İşlemleri</th></tr>';
+        const but=(text,cb,cls='',disabled=false)=>`<button class="ops-menu-btn ${cls}" ${disabled?'disabled':''} onclick="${cb}">${text}</button>`;
+        let html='<table class="tutanak-table ops-table"><thead><tr><th>Karşılaşma</th><th>Durum</th><th>3/3</th><th>Puan (H / M)</th><th>Süre (H / M)</th><th>Sonuç</th><th>İşlemler</th></tr></thead><tbody>';
         bulunan.forEach(r=>{
             const kap=r.m.durum==='kapali',iptal=r.m.durum==='iptal',otomatikSure=otomatikSureleriDerle(r.m),sure=
                 r.m.sureEsitlik?.kaynak==='otomatik'
@@ -509,48 +533,51 @@
                     :(r.m.sureEsitlik||(otomatikSure.tamamlandi
                         ?{hukSaniye:otomatikSure.toplam.huk,muhSaniye:otomatikSure.toplam.muh,kaynak:'otomatik'}
                         :null));
-            const state=r.resmiSonuc && !kap && !iptal?'Fikstür kesinleşmiş · otomatik arşivde':
-                r.m.sonuc?.senkronDurum==='tamam'?'Eşitlendi':(kap&&r.m.sonuc?.senkronDurum==='fikstur_eslesme_gerekli'?'Fikstür eşleştirmesi gerekli':kap?'Senkron bekliyor':iptal?'İptal':'Açık');
-            const tip=kap?'KAPALI':iptal?'İPTAL':r.resmiSonuc?'RESMÎ FİKSTÜR KESİN':'AÇIK';
+            const state=r.resmiSonuc && !kap && !iptal?'Fikstür kesin · arşivde':
+                r.m.sonuc?.senkronDurum==='tamam'?'Eşitlendi':(kap&&r.m.sonuc?.senkronDurum==='fikstur_eslesme_gerekli'?'Fikstür eşleşmesi gerekli':kap?'Senkron bekliyor':iptal?'İptal':'Açık');
+            const tip=kap?'KAPALI':iptal?'İPTAL':r.resmiSonuc?'RESMÎ KESİN':'AÇIK';
+            const badgeCls=kap?'is-closed':iptal?'is-cancel':r.resmiSonuc?'is-official':'is-open';
             const kayitliSonuc=r.m.sonuc||{};
             const kesinPuan=kap&&Number.isFinite(kayitliSonuc.puanHuk)&&Number.isFinite(kayitliSonuc.puanMuh);
             const puan=kesinPuan?`${kayitliSonuc.puanHuk} / ${kayitliSonuc.puanMuh}`:(kap&&['hukmen','yonetici_karari','cift_eleme'].includes(kayitliSonuc.yontem)?'— / —':`${r.hamPuan.huk} / ${r.hamPuan.muh}`);
-            const puanAciklamasi=kesinPuan?'Resmî sonuç':r.hamPuan.sayi?`${r.hamPuan.sayi} jüri kaydı · ${r.ready?'3/3 tamam':'kısmi toplam'}`:'Henüz jüri puanı yok';
+            const puanAciklamasi=kesinPuan?'Resmî sonuç':r.hamPuan.sayi?`${r.hamPuan.sayi} kayıt · ${r.ready?'3/3 tamam':'kısmi'}`:'Puan yok';
             const f=`'${secimler.kategori}','${r.id}'`;
             let actions='';
             if(r.m.isPending || [r.m.hukOkul,r.m.muhOkul].some(n=>fiksturIstisnaNorm(n)==='boş')){
                 actions+='<span class="sure-hint">Rakip bekleniyor</span>';
-            } else if(iptal) actions+=but('↩ İptali Kaldır',`macIptaliniDegistir(${f},false)`,'#0f766e');
+            } else if(iptal) actions+=but('↩ İptali Kaldır',`macIptaliniDegistir(${f},false)`,'is-primary');
             else {
-                if(!kap&&!r.resmiSonuc)actions+=but('✓ Sonucu Kesinleştir',`macDurumuDegistir(${f},'kapali')`,'#0f766e',!r.geciciSonuc?.ready);
+                if(!kap&&!r.resmiSonuc)actions+=but('✓ Sonucu Kesinleştir',`macDurumuDegistir(${f},'kapali')`,'is-primary',!r.geciciSonuc?.ready);
                 let istisnalar='';
-                if(!kap&&r.resmiSonuc){istisnalar+=but('✏ Resmî Galibi Düzelt',`yoneticiResmiGalibiDuzelt(${f})`,'#7c3aed');istisnalar+='<div class="sure-hint">Yalnız bu maçın galibi değiştirilir; diğer eşleşmelere dokunulmaz.</div>'; }
-                if(kap&&r.m.sonuc?.senkronDurum!=='tamam'){istisnalar+=but('☁ Fikstür Senkronunu Onar',`macEsitlemeyiTekrarDene(${f})`,'#a16207');}
-                istisnalar+=but('⏱ Süreleri Gör / Düzelt',`sureModalAc(${f})`,'#0369a1',kap && !sureKapanmisMacKaydiIzni(r.m));
+                if(!kap&&r.resmiSonuc){istisnalar+=but('✏ Resmî Galibi Düzelt',`yoneticiResmiGalibiDuzelt(${f})`,'is-accent');istisnalar+='<div class="sure-hint">Yalnız bu maçın galibi değiştirilir.</div>'; }
+                if(kap&&r.m.sonuc?.senkronDurum!=='tamam'){istisnalar+=but('☁ Fikstür Senkronunu Onar',`macEsitlemeyiTekrarDene(${f})`,'is-warn');}
+                istisnalar+=but('⏱ Süreleri Gör / Düzelt',`sureModalAc(${f})`,'is-info',kap && !sureKapanmisMacKaydiIzni(r.m));
                 if(!kap){
                     if(!r.ready&&r.m.hukOkul&&r.m.muhOkul)
-                        istisnalar+=but('🛟 İşlem günlüğü / taslaklardan puan kurtar',`yoneticiEksikJuriTaslaklariniKurtar('${secimler.kategori}','${r.id}')`,'#a16207');
+                        istisnalar+=but('🛟 Taslaklardan puan kurtar',`yoneticiEksikJuriTaslaklariniKurtar('${secimler.kategori}','${r.id}')`,'is-warn');
 
-                    istisnalar+=but('✏ Resmî Puanı Manuel Onayla',`yoneticiManuelSonucEkraniAc(${f})`,'#0f766e');
-                    istisnalar+=but('⚖ Hükmen Sonuç',`macHukmenKapat(${f})`,'#a16207');
-                    istisnalar+=but('⛔ İki Okul da Gelmedi',`macCiftElemeIleKapat(${f})`,'#9f1239');
-                    istisnalar+=but('🛡 Gerekçeli Yönetici Kararı',`yoneticiKarariylaKapat(${f})`,'#6d28d9');
-                    istisnalar+=but('✕ Maçı İptal Et',`macIptaliniDegistir(${f},true)`,'#475569');
-                    if(!r.m._sanal)istisnalar+=but('🗑 Maç Kaydını Sil',`yoneticiMacKaydiniSil(${f})`,'#7f1d1d');
+                    istisnalar+=but('✏ Resmî Puanı Manuel Onayla',`yoneticiManuelSonucEkraniAc(${f})`,'is-primary');
+                    istisnalar+=but('⚖ Hükmen Sonuç',`macHukmenKapat(${f})`,'is-warn');
+                    istisnalar+=but('⛔ İki Okul da Gelmedi',`macCiftElemeIleKapat(${f})`,'is-danger');
+                    istisnalar+=but('🛡 Gerekçeli Yönetici Kararı',`yoneticiKarariylaKapat(${f})`,'is-accent');
+                    istisnalar+=but('✕ Maçı İptal Et',`macIptaliniDegistir(${f},true)`,'');
+                    if(!r.m._sanal)istisnalar+=but('🗑 Maç Kaydını Sil',`yoneticiMacKaydiniSil(${f})`,'is-danger');
                 }else{
                     if(!r.ready&&r.m.hukOkul&&r.m.muhOkul)
-                        istisnalar+=but('🛟 Eksik jüri puanlarını günlüklerden kurtar',`yoneticiEksikJuriTaslaklariniKurtar('${secimler.kategori}','${r.id}')`,'#a16207');
-                    istisnalar+=but('↩ Yeniden Aç (Sonucu Geri Al)',`macDurumuDegistir(${f},'acik')`,'#0f766e');
-                    istisnalar+=but('🔗 Fikstürle Manuel Eşleştir',`yoneticiFiksturSonucEslestirEkraniAc(${f})`,'#0f766e');
+                        istisnalar+=but('🛟 Eksik jüri puanlarını kurtar',`yoneticiEksikJuriTaslaklariniKurtar('${secimler.kategori}','${r.id}')`,'is-warn');
+                    istisnalar+=but('↩ Yeniden Aç (Sonucu Geri Al)',`macDurumuDegistir(${f},'acik')`,'is-primary');
+                    istisnalar+=but('🔗 Fikstürle Manuel Eşleştir',`yoneticiFiksturSonucEslestirEkraniAc(${f})`,'is-info');
                 }
-                actions+=`<details class="live-extras"><summary>⚙ İstisnai / gelişmiş işlemler</summary>${istisnalar}</details>`;
+                actions+=`<details class="live-extras"><summary>⚙ Diğer işlemler</summary><div class="live-extras-menu">${istisnalar}</div></details>`;
             }
-            const idPrefix=r.m.fiksturNo?'#'+r.m.fiksturNo+' · ':'';
-            html+=`<tr><td>${htmlEscape(idPrefix+(r.m.etiket||macEtiketi(r.m.hukOkul,r.m.muhOkul)))}</td><td class="${kap||iptal?'jury-missing':'jury-ok'}">${tip}<div style="font-size:10px">${state}</div></td><td class="${r.ready?'jury-ok':'jury-missing'}">${r.total?`${r.tam}/${r.total}`:`${r.kayitliTam}/${r.kayitliOgrenci}`}${(!r.total&&r.kayitliOgrenci)||r.sorunlar?.some(x=>x.includes("doğrulanmış öğrenci kadrosu eşleşmesi")||x.includes("puanlanan öğrenci seçilen kayıtlı okul listesinde bulunamadı")||x.includes("İki takım aynı öğrenci kadrosuna"))?'<div style="font-size:10px;color:#fbbf24">Kadro eşleşmesi doğrulanmalı</div>':''}${r.eksik?`<div style="font-size:10px">${htmlEscape(r.eksikRoller.join(', '))}</div>`:''}</td><td class="sure-skor">${puan}<div style="font-size:10px;color:var(--text-muted);white-space:nowrap">${htmlEscape(puanAciklamasi)}</div></td><td class="sure-skor">${sure?.hukSaniye!=null?sureyiMetneDonustur(sure.hukSaniye):'—'} / ${sure?.muhSaniye!=null?sureyiMetneDonustur(sure.muhSaniye):'—'}${sure?.kaynak==='otomatik'?'<div style="font-size:10px;color:#7dd3fc">Ortak sayaçlardan</div>':''}</td><td style="font-size:11px">${htmlEscape(r.durumText)}</td><td class="live-actions" style="min-width:145px">${actions}</td></tr>`;
+            const noPill=r.m.fiksturNo?`<span class="ops-no-pill">#${r.m.fiksturNo}</span>`:'';
+            const zaman=[r.m.fiksturTarih,r.m.fiksturSaat].filter(Boolean).join(' · ');
+            const matchCell=`<div class="ops-match-cell">${noPill}<div class="ops-match-teams"><b>${htmlEscape(r.m.hukOkul||'—')}</b> <span class="ops-vs">vs</span> <b>${htmlEscape(r.m.muhOkul||'—')}</b>${zaman?`<small>${htmlEscape(zaman)}</small>`:''}</div></div>`;
+            html+=`<tr><td>${matchCell}</td><td><span class="ops-badge ${badgeCls}">${tip}</span><div class="ops-sub">${htmlEscape(state)}</div></td><td class="${r.ready?'jury-ok':'jury-missing'} ops-num">${r.total?`${r.tam}/${r.total}`:`${r.kayitliTam}/${r.kayitliOgrenci}`}${(!r.total&&r.kayitliOgrenci)||r.sorunlar?.some(x=>x.includes("doğrulanmış öğrenci kadrosu eşleşmesi")||x.includes("puanlanan öğrenci seçilen kayıtlı okul listesinde bulunamadı")||x.includes("İki takım aynı öğrenci kadrosuna"))?'<div class="ops-warn-sub">Kadro eşleşmesi gerekli</div>':''}${r.eksik?`<div class="ops-sub">${htmlEscape(r.eksikRoller.join(', '))}</div>`:''}</td><td class="sure-skor ops-num"><b>${puan}</b><div class="ops-sub">${htmlEscape(puanAciklamasi)}</div></td><td class="sure-skor ops-num">${sure?.hukSaniye!=null?sureyiMetneDonustur(sure.hukSaniye):'—'} / ${sure?.muhSaniye!=null?sureyiMetneDonustur(sure.muhSaniye):'—'}${sure?.kaynak==='otomatik'?'<div class="ops-sub" style="color:#7dd3fc">Sayaçtan</div>':''}</td><td class="ops-result-cell">${htmlEscape(r.durumText)}</td><td class="live-actions">${actions}</td></tr>`;
         });
         div.innerHTML=html+(bulunan.length?'':'<tr><td colspan="7">'+
             (yoneticiMacGorunumu==='arsiv'?'Henüz arşivlenmiş maç bulunmuyor.':'Aktif maç bulunmuyor.')+
-            '</td></tr>')+'</table>';
+            '</td></tr>')+'</tbody></table>';
         const archiveCount=arsivdekiler.length,activeCount=aktifler.length;
         const viewConfig=[
             ['aktif','liveViewAktif',`Aktif Maçlar (${activeCount})`],
@@ -558,7 +585,7 @@
         ];
         for(const [view,id,label] of viewConfig){
             const b=document.getElementById(id);
-            if(b){b.textContent=label;b.style.background=yoneticiMacGorunumu===view?'#0f766e':'#475569';b.style.opacity=yoneticiMacGorunumu===view?'1':'0.88';}
+            if(b){b.textContent=label;b.classList.toggle('is-active',yoneticiMacGorunumu===view);}
         }
     }
 

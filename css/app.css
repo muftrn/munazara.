@@ -470,3 +470,117 @@
 .app-toast.warning {border-color:#f59e0b;background:rgba(92,53,9,.96);color:#fef3c7;}
 .app-toast.error {border-color:#ef4444;background:rgba(105,21,21,.96);color:#fee2e2;}
 @keyframes toastIn {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* 3.62 — Okul/Öğrenci Listeleri ve Canlı Operasyon Paneli Yenilemesi */
+.page-shell {max-width:1200px;margin:18px auto 34px;display:flex;flex-direction:column;gap:16px;}
+.students-page {max-width:1040px;}
+.page-head-bar {display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 22px;border:1px solid #334b69;border-radius:16px;background:linear-gradient(135deg,rgba(15,31,52,.97),rgba(13,25,44,.97));box-shadow:0 12px 28px rgba(0,0,0,.22);}
+.page-head-bar h1 {margin:0 0 6px;font-size:clamp(22px,2.8vw,30px);letter-spacing:-.5px;color:#f8fafc;}
+.page-head-bar p {margin:0;color:#9eb2c9;font-size:13px;line-height:1.45;}
+.page-head-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.seg-tabs {display:inline-flex;gap:4px;padding:4px;border:1px solid #334b69;border-radius:11px;background:#0b1728;}
+.seg-tab {border:0;border-radius:8px;padding:8px 15px;background:transparent;color:#94a3b8;font-size:12px;font-weight:750;cursor:pointer;transition:background .15s,color .15s;}
+.seg-tab:hover {color:#e2e8f0;background:rgba(51,65,85,.35);}
+.seg-tab.is-active {background:#2563eb;color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.32);}
+.btn-pill-action {border:1px solid #3b6594;border-radius:10px;padding:9px 14px;background:#163456;color:#e0f2fe;font-size:12px;font-weight:750;cursor:pointer;transition:background .15s,border-color .15s;}
+.btn-pill-action:hover {background:#1e4672;border-color:#60a5fa;}
+.btn-pill-action.is-green {border-color:#1f7a58;background:#114634;color:#d1fae5;}
+.btn-pill-action.is-green:hover {background:#175c45;border-color:#34d399;}
+
+.student-import-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.panel-card {padding:18px 20px;border:1px solid #334b69;border-radius:15px;background:linear-gradient(145deg,#101f34,#0d192b);display:flex;flex-direction:column;}
+.panel-card-head {display:flex;align-items:center;gap:11px;margin-bottom:14px;}
+.panel-icon {display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;background:#183a61;border:1px solid #366494;font-size:17px;}
+.panel-icon.is-green {background:#124433;border-color:#247a5b;}
+.panel-card-head h2 {margin:0 0 2px;padding:0;border:0;font-size:16px;color:#f1f5f9;}
+.panel-card-head small {color:#94a3b8;font-size:11px;line-height:1.35;}
+.field-label {font-size:11px;font-weight:750;color:#cbd5e1;margin-top:6px;display:block;}
+.panel-card input[type="text"] {margin:5px 0 10px;background:#0a1525;border-color:#334b69;}
+.file-upload-box {flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:16px;margin:4px 0 12px;border:1.5px dashed #3b5878;border-radius:12px;background:#0b1626;text-align:center;}
+.file-upload-box input[type="file"] {margin:0;padding:6px;border:0;background:transparent;font-size:12px;color:#cbd5e1;}
+.file-upload-box small {color:#94a3b8;font-size:11px;line-height:1.4;}
+.btn-primary-solid {background:#2563eb;border:0;margin:auto 0 0;padding:11px 14px;}
+.btn-primary-solid:hover {background:#1d4ed8;}
+.btn-success-solid {background:#059669;border:0;margin:auto 0 0;padding:11px 14px;}
+.btn-success-solid:hover {background:#047857;}
+
+.student-directory-panel,.ops-panel {padding:18px 20px;border:1px solid #334b69;border-radius:16px;background:#0f192b;}
+.directory-toolbar,.ops-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.directory-title {display:flex;align-items:center;gap:10px;}
+.directory-title h2 {margin:0;padding:0;border:0;font-size:18px;color:#f1f5f9;}
+.count-pill {display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:#162d49;border:1px solid #33557a;color:#93c5fd;font-size:11px;font-weight:750;white-space:nowrap;}
+.directory-search {width:min(300px,100%);margin:0;padding:9px 12px;border:1px solid #38516e;border-radius:10px;background:#0a1525;font-size:13px;}
+
+.school-accordion {margin-bottom:9px;border:1px solid #2c4159;border-radius:12px;background:#111f33;overflow:hidden;transition:border-color .15s;}
+.school-accordion.is-open {border-color:#3b82f6;}
+.school-accordion-head {width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:0;background:transparent;color:#f1f5f9;font-size:14px;font-weight:700;text-align:left;cursor:pointer;}
+.school-accordion-head:hover {background:rgba(30,58,95,.35);}
+.school-accordion-name {min-width:0;overflow-wrap:anywhere;}
+.school-accordion-meta {display:flex;align-items:center;gap:10px;flex:0 0 auto;}
+.school-chevron {color:#94a3b8;font-size:14px;transition:transform .15s;}
+.school-accordion.is-open .school-chevron {transform:rotate(180deg);color:#60a5fa;}
+.school-accordion-body {padding:12px 15px 14px;border-top:1px solid #263950;background:#0b1524;}
+.school-detail-head {display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #1e2d42;}
+
+.student-row {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(51,65,85,.45);}
+.student-row:last-child {border-bottom:0;}
+.student-row-info {display:flex;align-items:center;gap:10px;min-width:0;flex:1;}
+.student-role-badge {flex:0 0 auto;padding:3px 8px;border-radius:6px;background:#172a42;border:1px solid #2d4c70;color:#93c5fd;font-size:10px;font-weight:750;}
+.student-row-name {color:#e2e8f0;font-size:13px;font-weight:600;overflow-wrap:anywhere;}
+.student-row-actions {display:flex;gap:6px;flex:0 0 auto;}
+.btn-inline-edit,.btn-inline-danger {border-radius:7px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;}
+.btn-inline-edit {border:1px solid #3b6594;background:#163456;color:#dbeafe;}
+.btn-inline-edit:hover {background:#1e4672;}
+.btn-inline-danger {border:1px solid #7f2929;background:rgba(127,29,29,.35);color:#fecaca;}
+.btn-inline-danger:hover {background:#991b1b;color:#fff;}
+
+/* Canlı Operasyon Paneli */
+.ops-transfer-ok {padding:10px 14px;border:1px solid #1f6b49;border-radius:11px;background:rgba(16,80,53,.22);color:#a7f3d0;font-size:12px;}
+.ops-transfer-warn {margin:0;border-color:#9a3412;}
+.ops-search-group {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.ops-check-pill {display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid #334b69;border-radius:10px;background:#0b1728;color:#cbd5e1;font-size:12px;cursor:pointer;white-space:nowrap;}
+.ops-check-pill input {width:auto;margin:0;}
+.ops-note {font-size:12px;color:#94a3b8;margin:0 0 12px;line-height:1.45;}
+.ops-table-wrap {overflow-x:auto;}
+.ops-table {margin-top:0;}
+.ops-table th {font-size:11px;padding:10px 9px;white-space:nowrap;}
+.ops-table td {padding:10px 9px;vertical-align:middle;}
+.ops-match-cell {display:flex;align-items:flex-start;gap:8px;text-align:left;min-width:210px;}
+.ops-no-pill {flex:0 0 auto;padding:3px 7px;border-radius:6px;background:#172d49;border:1px solid #355880;color:#93c5fd;font-size:11px;font-weight:800;}
+.ops-match-teams {display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.35;}
+.ops-match-teams small {color:#94a3b8;font-size:10px;}
+.ops-vs {color:#64748b;font-weight:600;font-size:11px;}
+.ops-badge {display:inline-block;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.3px;white-space:nowrap;}
+.ops-badge.is-open {background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.4);color:#6ee7b7;}
+.ops-badge.is-official {background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.42);color:#93c5fd;}
+.ops-badge.is-closed {background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.4);color:#fcd34d;}
+.ops-badge.is-cancel {background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5;}
+.ops-sub {font-size:10px;color:#94a3b8;margin-top:3px;}
+.ops-warn-sub {font-size:10px;color:#fbbf24;margin-top:2px;}
+.ops-num {font-variant-numeric:tabular-nums;white-space:nowrap;}
+.ops-result-cell {font-size:11px;text-align:left !important;min-width:140px;}
+.live-actions {min-width:165px;}
+.live-extras-menu {display:flex;flex-direction:column;gap:4px;margin-top:6px;}
+.ops-menu-btn {width:100%;padding:7px 9px;margin:0;border:1px solid #3b516b;border-radius:7px;background:#1a293d;color:#f1f5f9;font-size:11px;font-weight:700;text-align:left;cursor:pointer;transition:background .12s;}
+.ops-menu-btn:hover:not(:disabled) {background:#253b57;}
+.ops-menu-btn:disabled {opacity:.42;cursor:not-allowed;}
+.ops-menu-btn.is-primary {background:#0f766e;border-color:#14b8a6;text-align:center;}
+.ops-menu-btn.is-primary:hover:not(:disabled) {background:#0d9488;}
+.ops-menu-btn.is-info {background:#173b61;border-color:#2b6cb0;}
+.ops-menu-btn.is-warn {background:#784509;border-color:#b45309;}
+.ops-menu-btn.is-accent {background:#4c1d95;border-color:#7c3aed;}
+.ops-menu-btn.is-danger {background:#7f1d1d;border-color:#b91c1c;}
+
+.page-footer-bar {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.page-footer-group {display:flex;gap:8px;flex-wrap:wrap;}
+.btn-secondary-inline {border:1px solid #475569;border-radius:10px;padding:10px 15px;background:#1e293b;color:#e2e8f0;font-size:13px;font-weight:700;cursor:pointer;}
+.btn-secondary-inline:hover {background:#334155;}
+
+@media (max-width:760px) {
+ .page-head-bar {padding:15px;}
+ .student-import-grid {grid-template-columns:1fr;}
+ .student-directory-panel,.ops-panel {padding:14px;}
+ .directory-search {width:100%;}
+ .student-row {flex-direction:column;align-items:flex-start;}
+ .student-row-actions {width:100%;justify-content:flex-end;}
+}

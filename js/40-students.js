@@ -2,26 +2,65 @@
     function renderOgrenci() {
         dinleyicileriTemizle();
         document.getElementById('app').innerHTML = `
-            <div class="card">
-                <h2>Okul ve Öğrenci Listeleri</h2>
-                <div class="btn-grid" style="grid-template-columns: 1fr 1fr; margin-bottom:20px;">
-                    <button class="btn kat-btn ${secimler.kategori==='ORTAOKUL'?'btn-active':''}" onclick="katSec(this, 'ORTAOKUL', 'ogrenci')">ORTAOKUL LİSTESİ</button>
-                    <button class="btn kat-btn ${secimler.kategori==='LİSE'?'btn-active':''}" onclick="katSec(this, 'LİSE', 'ogrenci')">LİSE LİSTESİ</button>
+            <main class="page-shell students-page">
+                <header class="page-head-bar">
+                    <div>
+                        <div class="home-eyebrow">KATILIMCI YÖNETİMİ</div>
+                        <h1>Okul ve Öğrenci Listeleri</h1>
+                        <p>Okul kadrolarını ekleyin, düzenleyin veya Excel/CSV dosyasından toplu aktarın.</p>
+                    </div>
+                    <div class="page-head-actions">
+                        <div class="seg-tabs" role="group" aria-label="Kategori seçimi">
+                            <button class="seg-tab ${secimler.kategori==='ORTAOKUL'?'is-active':''}" onclick="katSec(this, 'ORTAOKUL', 'ogrenci')">ORTAOKUL</button>
+                            <button class="seg-tab ${secimler.kategori==='LİSE'?'is-active':''}" onclick="katSec(this, 'LİSE', 'ogrenci')">LİSE</button>
+                        </div>
+                        <button class="btn-pill-action" onclick="renderYoneticiOgrenciEsleme()">🔗 Öğrenci Eşleştirmeleri</button>
+                    </div>
+                </header>
+
+                <div class="student-import-grid">
+                    <section class="panel-card">
+                        <div class="panel-card-head">
+                            <span class="panel-icon">👤</span>
+                            <div><h2>Tekil Öğrenci Ekle</h2><small>Mevcut bir okula veya yeni okula hızlı kayıt</small></div>
+                        </div>
+                        <label class="field-label" for="okulAd">Okul Adı</label>
+                        <input type="text" id="okulAd" list="mevcutOkulOnerileri" placeholder="Okul adını yazın veya listeden seçin">
+                        <datalist id="mevcutOkulOnerileri"></datalist>
+                        <label class="field-label" for="ogrAd">Öğrenci Ad Soyad</label>
+                        <input type="text" id="ogrAd" placeholder="Örn. Ahmet Yılmaz">
+                        <button class="btn btn-primary-solid" onclick="ogrenciKaydet()">＋ Öğrenciyi Kaydet</button>
+                    </section>
+
+                    <section class="panel-card">
+                        <div class="panel-card-head">
+                            <span class="panel-icon is-green">📁</span>
+                            <div><h2>Toplu Excel / CSV Yükle</h2><small>Aktif kategori: <b>${htmlEscape(secimler.kategori)}</b> · Sütunlar: Okul Adı, Öğrenci Ad Soyad</small></div>
+                        </div>
+                        <div class="file-upload-box">
+                            <input type="file" id="excelDosya" accept=".xlsx, .xls, .csv">
+                            <small>Var olan öğrenciler ve sıraları korunur, yalnızca yeni kayıtlar eklenir.</small>
+                        </div>
+                        <button class="btn btn-success-solid" onclick="excelTopluYukle()">⬆ Dosyayı İşle ve Kaydet</button>
+                    </section>
                 </div>
-                <div class="file-upload-wrapper">
-                    <div style="font-size:14px; font-weight:bold; margin-bottom:8px; color:var(--accent);">📁 Toplu Okul/Öğrenci Yükleme (.xlsx / .csv)</div>
-                    <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">Sütunlar: <b>Okul Adı</b> ve <b>Öğrenci Ad Soyad</b>. Aktif Kategori: <b>${secimler.kategori}</b></div>
-                    <input type="file" id="excelDosya" accept=".xlsx, .xls, .csv" style="padding:5px; background:transparent; border:none;">
-                    <button class="btn" style="background:var(--success); border:none; margin-top:10px; padding:10px;" onclick="excelTopluYukle()">Dosyayı İşle ve Kaydet</button>
-                </div>
-                <div style="text-align:center; font-weight:bold; color:var(--text-muted); margin:15px 0;">Veya Tek Tek Ekle:</div>
-                <input type="text" id="okulAd" placeholder="Okul Adı">
-                <input type="text" id="ogrAd" placeholder="Öğrenci Ad Soyad">
-                <button class="btn" style="background:var(--primary); border:none;" onclick="ogrenciKaydet()">Öğrenci Kaydet</button>
-                <div id="okulListesi" style="margin-top:25px;"></div>
-                <button class="btn" style="background:#1e40af;border:1px solid #3b82f6;" onclick="renderYoneticiOgrenciEsleme()">🔗 Öğrenci Listesi Eşleştirmeleri (Yönetici)</button>
-                <button class="btn" style="background:#475569" onclick="anaMenu()">← Ana Menü</button>
-            </div>`;
+
+                <section class="student-directory-panel">
+                    <div class="directory-toolbar">
+                        <div class="directory-title">
+                            <h2>Kayıtlı Okullar</h2>
+                            <span id="okulOzetRozet" class="count-pill">Yükleniyor…</span>
+                        </div>
+                        <input type="search" id="okulAramaInput" class="directory-search" placeholder="Okul adı ara..." oninput="okulListesiniFiltrele()" aria-label="Okul ara">
+                    </div>
+                    <div id="okulListesi"></div>
+                </section>
+
+                <footer class="page-footer-bar">
+                    <button class="btn-secondary-inline" onclick="renderYoneticiMenu()">← Yönetici Paneli</button>
+                    <button class="btn-secondary-inline" onclick="anaMenu()">← Ana Menü</button>
+                </footer>
+            </main>`;
         okulListesiniYenile();
     }
 
@@ -93,47 +132,100 @@
         }catch(err){console.error('Excel öğrenci aktarımı:',err);alert('Aktarım yapılamadı: '+(err?.message||err));}
     }
 
+    function okulListesiniFiltrele() {
+        const q = guvenliOkulAnahtari(document.getElementById('okulAramaInput')?.value || '');
+        document.querySelectorAll('#okulListesi .school-accordion').forEach(el => {
+            const match = !q || (el.dataset.schoolNorm || '').includes(q);
+            el.style.display = match ? '' : 'none';
+        });
+    }
+
     async function okulListesiniYenile() {
         const kategori=secimler.kategori;
         const l=document.getElementById('okulListesi');if(!l)return;
-        l.textContent='Firebase öğrenci kayıtları kontrol ediliyor…';
+        const rozet=document.getElementById('okulOzetRozet');
+        if(rozet)rozet.textContent='Kontrol ediliyor…';
+        l.innerHTML='<div class="puanlama-bilgi">Firebase öğrenci kayıtları yükleniyor…</div>';
         try{
             const s=await db.ref('okullar/'+kategori).once('value');
             if(!document.getElementById('okulListesi') || secimler.kategori!==kategori)return;
-            l.innerHTML='';let okulSayisi=0,ogrenciSayisi=0;
+            l.innerHTML='';
+            const okullar=[];
             s.forEach(o=>{
-                okulSayisi++;ogrenciSayisi+=o.numChildren?.()??Object.keys(o.val()||{}).length;
-                const wrap=document.createElement('div');wrap.style.marginBottom='10px';
-                const btn=document.createElement('button');btn.className='btn';btn.style='background:#1e293b;text-align:left;border-left:4px solid var(--primary);margin:0;';btn.textContent='🏫 '+o.key;
-                const inner=document.createElement('div');inner.id='list-'+hash32(o.key);inner.style='display:none;padding:12px;background:#111827;border:1px solid var(--border-color);border-radius:0 0 10px 10px;';
-                btn.onclick=()=>togg(o.key,inner);wrap.append(btn,inner);l.appendChild(wrap);
+                const sayi=o.numChildren?.()??Object.keys(o.val()||{}).length;
+                okullar.push({ad:o.key,sayi});
             });
-            const durum=document.createElement('div');durum.className='puanlama-bilgi';
-            durum.textContent=okulSayisi?`${kategori}: Firebase’de ${okulSayisi} okul, ${ogrenciSayisi} öğrenci kaydı bulundu.`:
-                `${kategori} kategorisinde Firebase üzerinde şu anda okul/öğrenci kaydı bulunamadı. Diğer kategoriyi de kontrol edin; önceki yedeği incelemeden yeniden toplu yükleme yapmayın.`;
-            l.prepend(durum);
-        }catch(err){l.innerHTML='<div class="puanlama-bilgi hata">Firebase öğrenci listesi okunamadı: '+htmlEscape(err?.message||err)+'. Bu hata kayıtların silindiği anlamına gelmez.</div>';}
+            okullar.sort((a,b)=>a.ad.localeCompare(b.ad,'tr'));
+            const ogrenciSayisi=okullar.reduce((n,x)=>n+x.sayi,0);
+            if(rozet)rozet.textContent=`${okullar.length} okul · ${ogrenciSayisi} öğrenci`;
+            const dl=document.getElementById('mevcutOkulOnerileri');
+            if(dl)dl.innerHTML=okullar.map(x=>`<option value="${htmlEscape(x.ad)}"></option>`).join('');
+            if(!okullar.length){
+                l.innerHTML=`<div class="puanlama-bilgi">${htmlEscape(kategori)} kategorisinde Firebase üzerinde henüz okul/öğrenci kaydı bulunamadı.</div>`;
+                return;
+            }
+            okullar.forEach(({ad,sayi})=>{
+                const wrap=document.createElement('div');
+                wrap.className='school-accordion';
+                wrap.dataset.schoolNorm=guvenliOkulAnahtari(ad);
+                const btn=document.createElement('button');
+                btn.type='button';
+                btn.className='school-accordion-head';
+                const left=document.createElement('span');left.className='school-accordion-name';left.textContent='🏫 '+ad;
+                const right=document.createElement('span');right.className='school-accordion-meta';
+                right.innerHTML=`<span class="count-pill">${sayi} öğrenci</span><span class="school-chevron">▾</span>`;
+                btn.append(left,right);
+                const inner=document.createElement('div');
+                inner.id='list-'+hash32(ad);
+                inner.className='school-accordion-body';
+                inner.style.display='none';
+                btn.onclick=()=>togg(ad,inner,wrap);
+                wrap.append(btn,inner);
+                l.appendChild(wrap);
+            });
+            okulListesiniFiltrele();
+        }catch(err){
+            if(rozet)rozet.textContent='Okunamadı';
+            l.innerHTML='<div class="puanlama-bilgi hata">Firebase öğrenci listesi okunamadı: '+htmlEscape(err?.message||err)+'. Bu hata kayıtların silindiği anlamına gelmez.</div>';
+        }
     }
 
     function ogrenciKaydet() { const school=turkceMetinDuzelt(document.getElementById('okulAd').value),student=turkceMetinDuzelt(document.getElementById('ogrAd').value);if(!school||!student)return alert('Lütfen alanları boş bırakmayın!');const temizOkul=firebaseKeyTemizle(school);db.ref(`okullar/${secimler.kategori}/${temizOkul}`).push(student).then(()=>{toastGoster('Öğrenci veritabanına kaydedildi.','success');document.getElementById('ogrAd').value='';okulListesiniYenile();}).catch(err=>alert('Öğrenci kaydedilemedi: '+(err?.message||err))); }
-    function togg(o,d) { const durum=d.style.display;document.querySelectorAll('[id^="list-"]').forEach(el=>el.style.display='none');if(durum==='none'){d.style.display='block';ogrenciListesiniDoldur(o,d);} }
+    function togg(o,d,wrap) {
+        const acik=d.style.display!=='none';
+        document.querySelectorAll('#okulListesi .school-accordion').forEach(el=>el.classList.remove('is-open'));
+        document.querySelectorAll('[id^="list-"]').forEach(el=>el.style.display='none');
+        if(!acik){
+            d.style.display='block';
+            if(wrap)wrap.classList.add('is-open');
+            ogrenciListesiniDoldur(o,d);
+        }
+    }
     function ogrenciListesiniDoldur(o,divElement){db.ref('okullar/'+secimler.kategori+'/'+o).once('value',s=>{
         divElement.innerHTML='';
-        const schoolBtn=document.createElement('button');schoolBtn.className='btn';
-        schoolBtn.style='background:#1d4ed8;border:none;padding:9px;font-size:13px;margin:0 0 10px;';
+        const head=document.createElement('div');head.className='school-detail-head';
+        const schoolBtn=document.createElement('button');schoolBtn.type='button';schoolBtn.className='btn-inline-edit';
         schoolBtn.textContent='✏️ Okul Adını Düzenle';schoolBtn.onclick=()=>okulAdiniDegistir(o);
-        divElement.appendChild(schoolBtn);
+        const del=document.createElement('button');del.type='button';del.className='btn-inline-danger';
+        del.textContent='🗑 Okulu Sil';del.onclick=()=>okulKompleSil(o);
+        head.append(schoolBtn,del);divElement.appendChild(head);
+        let idx=0;
         s.forEach(ogr=>{
-            const row=document.createElement('div');row.style='padding:6px;display:flex;gap:8px;justify-content:space-between;align-items:center;border-bottom:1px solid #1f2937;';
-            const span=document.createElement('span');span.style='flex:1;min-width:0;overflow-wrap:anywhere;';span.textContent='👤 '+ogr.val();
-            const edit=document.createElement('button');edit.style='background:#2563eb;color:white;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:bold;';
+            const rol=idx<3?`${idx+1}. Konuşmacı`:'Grup Sözcüsü';
+            idx++;
+            const row=document.createElement('div');row.className='student-row';
+            const left=document.createElement('div');left.className='student-row-info';
+            const badge=document.createElement('span');badge.className='student-role-badge';badge.textContent=rol;
+            const span=document.createElement('span');span.className='student-row-name';span.textContent=ogr.val();
+            left.append(badge,span);
+            const actions=document.createElement('div');actions.className='student-row-actions';
+            const edit=document.createElement('button');edit.type='button';edit.className='btn-inline-edit';
             edit.textContent='Düzenle';edit.onclick=()=>ogrenciAdiniDegistir(o,ogr.key,divElement);
-            const del=document.createElement('button');del.style='background:#ef4444;color:white;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-weight:bold;';
-            del.textContent='Sil';del.onclick=()=>ogrenciSil(o,ogr.key,divElement);
-            row.append(span,edit,del);divElement.appendChild(row);
+            const delOgr=document.createElement('button');delOgr.type='button';delOgr.className='btn-inline-danger';
+            delOgr.textContent='Sil';delOgr.onclick=()=>ogrenciSil(o,ogr.key,divElement);
+            actions.append(edit,delOgr);
+            row.append(left,actions);divElement.appendChild(row);
         });
-        const del=document.createElement('button');del.className='btn';del.style='background:#b91c1c;border:none;margin-top:12px;font-size:13px;padding:8px;';
-        del.textContent='❌ Okulu ve Tüm Öğrencileri Sil';del.onclick=()=>okulKompleSil(o);divElement.appendChild(del);
     }).catch(err=>{divElement.textContent='Öğrenciler getirilemedi: '+(err?.message||err);});}
 
     // Bu işlemler yalnızca öğrenci kayıtlarının adını düzeltir; fikstürü/maç kimliğini değiştirmez.
