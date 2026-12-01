@@ -1,5 +1,5 @@
 
-    const APP_VERSION = '3.63 · Jüri Seçim Ekranı İyileştirmesi';
+    const APP_VERSION = '3.64 · Vurgulu Maç Kartı ve Düzenli Okul Listesi';
     const krit = [
         {t:"Argüman Mantıklı ve Tutarlı mı?", m:5}, {t:"Argümanlar Örneklerle Destekleniyor mu?", m:5}, {t:"Argümanın Güncel ve Bilimsel Verilere Dayanıyor mu?", m:5},
         {t:"Ses Tonu ve Vurgu", m:10}, {t:"Jest ve Mimiklerin Etkin Kullanımı", m:10}, {t:"Göz Teması ve Konuşma Hızı", m:5},
@@ -52,6 +52,20 @@
 
     function puanMetniNormalize(v) {
         return String(v ?? '').normalize('NFC').trim();
+    }
+
+    const KISALTMA_KELIMELER = new Set(['İHL','MTAL','AL','FL','AİHL','BİLSEM','TOBB','İMKB','MEB','MEM','OSB','M.T.A.L.','İ.H.L.']);
+    function turkceBasHarfleriBuyut(metin) {
+        const temiz = puanMetniNormalize(metin).replace(/\s+/g, ' ');
+        if (!temiz) return '';
+        return temiz.split(' ').map(kelime => {
+            if (!kelime) return '';
+            const ust = kelime.toLocaleUpperCase('tr-TR');
+            if (KISALTMA_KELIMELER.has(ust)) return ust;
+            const ilk = kelime.slice(0, 1).toLocaleUpperCase('tr-TR');
+            const geri = kelime.slice(1).toLocaleLowerCase('tr-TR');
+            return ilk + geri;
+        }).join(' ');
     }
 
     function yerelGunAnahtari(zamanDamgasi=Date.now()) {
@@ -1326,10 +1340,7 @@
         aktifCanliPanelRefs.forEach(r => { try { r.off(); } catch (_) {} });
         aktifCanliPanelRefs = [];
         if(juriCanliTakipYenileTick){clearInterval(juriCanliTakipYenileTick);juriCanliTakipYenileTick=null;}
-        if(typeof aktifJuriCanliDurumMonitorRef!=='undefined')aktifJuriCanliDurumMonitorRef=null;
         if (aktifTurnuvaRef) { try { aktifTurnuvaRef.off(); } catch (_) {} aktifTurnuvaRef = null; }
-        const monitorHost=document.getElementById('juriCanliTakipHost');
-        if(monitorHost)monitorHost.innerHTML='';
     }
 
     function anaMenu() {

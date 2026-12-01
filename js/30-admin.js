@@ -556,6 +556,8 @@
                     if(!r.ready&&r.m.hukOkul&&r.m.muhOkul)
                         istisnalar+=but('🛟 Taslaklardan puan kurtar',`yoneticiEksikJuriTaslaklariniKurtar('${secimler.kategori}','${r.id}')`,'is-warn');
 
+                    istisnalar+=but('↻ Ortak Süre Sayaçlarını Sıfırla',`yoneticiMacSayaclariniSifirla(${f})`,'is-warn');
+
                     istisnalar+=but('✏ Resmî Puanı Manuel Onayla',`yoneticiManuelSonucEkraniAc(${f})`,'is-primary');
                     istisnalar+=but('⚖ Hükmen Sonuç',`macHukmenKapat(${f})`,'is-warn');
                     istisnalar+=but('⛔ İki Okul da Gelmedi',`macCiftElemeIleKapat(${f})`,'is-danger');
@@ -1515,7 +1517,6 @@
             yoneticiManuelPencereKapat();
             alert(synced?'✅ Maçın onaylı sonucu ve galibi resmî fikstüre kaydedildi. Jüri puanları korundu.':
                 '✅ Maç sonucu merkezi Firebase kaydına KESİNLEŞTİRİLDİ. Ancak resmî fikstüre aktarım henüz tamamlanmadı. Yönetici panelinde Senkronu Onar seçeneğini kontrol edin.\nAyrıntı: '+(eslesmeHata||'Fikstürde eşleşme yok.'));
-            if(document.getElementById('acilMacDenetim'))void acilMacDenetle();
         }catch(err){alert('Resmî sonuç kaydedilemedi: '+String(err?.message||err));}
         finally{aktifSonucIslemleri.delete(lock);manuelSonucCalisiyor=false;if(btn&&btn.isConnected){btn.disabled=false;btn.textContent='✓ Onaylı Sonucu Firebase\'e Kaydet';}}
     }
@@ -1572,6 +1573,17 @@
             alert(err?'Maç numarası ve eşleştirme kaydedildi; ancak resmî ağaç senkronu tamamlanamadı: '+err:'✅ Kayıtlı maç sonucu, ad farklılığı olmadan resmî fikstüre aktarıldı.');
         }catch(err){alert('Eşleştirme yapılamadı: '+String(err?.message||err));}
         finally{aktifSonucIslemleri.delete(lock);if(btn?.isConnected)btn.disabled=false;}
+    }
+
+    async function yoneticiMacSayaclariniSifirla(kategori,macId){
+        if(!adminYetkiliMi()||!navigator.onLine||!firebaseBagli)return alert('Çevrimiçi yönetici yetkisi gerekiyor.');
+        try{
+            const m=await yoneticiMaciniHazirla(kategori,macId);
+            if(m.durum==='kapali'||m.durum==='iptal')return alert('Kapalı veya iptal edilmiş maçın sayaçları sıfırlanmaz.');
+            if(!confirm(`${m.etiket||macEtiketi(m.hukOkul,m.muhOkul)}\n\nBu maçtaki tüm öğrencilerin ortak 6 dakikalık jüri sayaçları sıfırlanacak. Girilmiş jüri puanları ve maç durumu değişmeyecek. Devam edilsin mi?`))return;
+            await db.ref(`maclar/${kategori}/${macId}/konusmaSayaclari`).remove();
+            toastGoster('Maçın ortak jüri sayaçları sıfırlandı.','success');
+        }catch(err){alert('Sayaçlar sıfırlanamadı: '+(err?.message||err));}
     }
 
     async function yedekVerisiniGetir(kategori) {

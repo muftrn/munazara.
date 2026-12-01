@@ -97,7 +97,7 @@
             const norm=x=>turkceMetinDuzelt(x).replace(/\s+/g,' ').toLocaleLowerCase('tr-TR');
             for(let i=1;i<rows.length;i++){
                 const row=rows[i];if(!row?.length)continue;
-                const raw=turkceMetinDuzelt(row[0]),student=turkceMetinDuzelt(row[1]),school=firebaseKeyTemizle(raw);
+                const raw=turkceMetinDuzelt(row[0]),student=turkceBasHarfleriBuyut(turkceMetinDuzelt(row[1])),school=firebaseKeyTemizle(turkceBasHarfleriBuyut(raw));
                 if(!school||!student||norm(raw)==='okul adı'){if(raw||student)invalid++;continue;}
                 const key=norm(school)+'|'+norm(student);
                 if(seen.has(key)){inFileDuplicates++;continue;}
@@ -171,7 +171,7 @@
                 const btn=document.createElement('button');
                 btn.type='button';
                 btn.className='school-accordion-head';
-                const left=document.createElement('span');left.className='school-accordion-name';left.textContent='🏫 '+ad;
+                const left=document.createElement('span');left.className='school-accordion-name';left.textContent='🏫 '+turkceBasHarfleriBuyut(ad);
                 const right=document.createElement('span');right.className='school-accordion-meta';
                 right.innerHTML=`<span class="count-pill">${sayi} öğrenci</span><span class="school-chevron">▾</span>`;
                 btn.append(left,right);
@@ -183,6 +183,7 @@
                 wrap.append(btn,inner);
                 l.appendChild(wrap);
             });
+            l.className='schools-grid';
             okulListesiniFiltrele();
         }catch(err){
             if(rozet)rozet.textContent='Okunamadı';
@@ -190,7 +191,7 @@
         }
     }
 
-    function ogrenciKaydet() { const school=turkceMetinDuzelt(document.getElementById('okulAd').value),student=turkceMetinDuzelt(document.getElementById('ogrAd').value);if(!school||!student)return alert('Lütfen alanları boş bırakmayın!');const temizOkul=firebaseKeyTemizle(school);db.ref(`okullar/${secimler.kategori}/${temizOkul}`).push(student).then(()=>{toastGoster('Öğrenci veritabanına kaydedildi.','success');document.getElementById('ogrAd').value='';okulListesiniYenile();}).catch(err=>alert('Öğrenci kaydedilemedi: '+(err?.message||err))); }
+    function ogrenciKaydet() { const school=turkceBasHarfleriBuyut(turkceMetinDuzelt(document.getElementById('okulAd').value)),student=turkceBasHarfleriBuyut(turkceMetinDuzelt(document.getElementById('ogrAd').value));if(!school||!student)return alert('Lütfen alanları boş bırakmayın!');const temizOkul=firebaseKeyTemizle(school);db.ref(`okullar/${secimler.kategori}/${temizOkul}`).push(student).then(()=>{toastGoster('Öğrenci veritabanına kaydedildi.','success');document.getElementById('ogrAd').value='';okulListesiniYenile();}).catch(err=>alert('Öğrenci kaydedilemedi: '+(err?.message||err))); }
     function togg(o,d,wrap) {
         const acik=d.style.display!=='none';
         document.querySelectorAll('#okulListesi .school-accordion').forEach(el=>el.classList.remove('is-open'));
@@ -235,7 +236,7 @@
         const kat=secimler.kategori;
         const girilen=prompt('Okulun yeni adını giriniz:',eskiAd);
         if(girilen===null)return;
-        const girilenAd=turkceMetinDuzelt(girilen),yeniAd=firebaseKeyTemizle(girilenAd);
+        const girilenAd=turkceBasHarfleriBuyut(turkceMetinDuzelt(girilen)),yeniAd=firebaseKeyTemizle(girilenAd);
         if(!yeniAd)return alert('Okul adı boş olamaz.');
         if(yeniAd!==girilenAd&&!confirm('Firebase kayıt anahtarında kullanılamayan . # $ / [ ] karakterleri kaldırılacak.\n\nKaydedilecek okul adı: '+yeniAd+'\n\nDevam edilsin mi?'))return;
         if(yeniAd===eskiAd)return;
@@ -412,9 +413,25 @@
                 yonEslemeMaclari.set(id,puanlamaFiksturMacKaydi(m,mevcut[id]||{}));
             }
             const select=document.getElementById('yonEslemeMac');
-            select.innerHTML='<option value="">Maç seçiniz</option>'+[...yonEslemeMaclari.values()]
-                .map(m=>`<option value="${htmlEscape(m.id)}">#${m.fiksturNo} · ${htmlEscape(m.hukOkul)} — ${htmlEscape(m.muhOkul)}</option>`).join('');
-            document.getElementById('yonEslemeDurum').textContent=`${yonEslemeMaclari.size} resmî maç, ${Object.keys(yonEslemeOkullari).length} kayıtlı okul. Eşleştirilecek maçı seçin.`;
+            const bugunKey=yerelGunAnahtari();
+            const liste=[...yonEslemeMaclari.values()];
+            const bugunMaclar=liste.filter(m=>raporFiksturTarihAnahtari(m.fiksturTarih||'')===bugunKey);
+            const digerMaclar=liste.filter(m=>raporFiksturTarihAnahtari(m.fiksturTarih||'')!==bugunKey);
+            const opt=m=>`<option value="${htmlEscape(m.id)}">#${m.fiksturNo} · ${htmlEscape(m.fiksturTarih||'')} ${htmlEscape(m.fiksturSaat||'')} · ${htmlEscape(m.hukOkul)} — ${htmlEscape(m.muhOkul)}</option>`;
+            select.innerHTML='<option value="">Maç seçiniz</option>'+
+                (bugunMaclar.length?'<optgroup label="📅 Bugünün Maçları">'+bugunMaclar.map(opt).join('')+'</optgroup>':'')+
+                (digerMaclar.length?'<optgroup label="'+(bugunMaclar.length?'Diğer Günlerin Maçları':'Resmî Maçlar')+'">'+digerMaclar.map(opt).join('')+'</optgroup>':'');
+            document.getElementById('yonEslemeDurum').textContent=`${yonEslemeMaclari.size} resmî maç, ${Object.keys(yonEslemeOkullari).length} kayıtlı okul.${bugunMaclar.length?' Bugünün maçı otomatik seçildi.':''}`;
+            const acikBugun=bugunMaclar.filter(m=>!['kapali','iptal'].includes(m.durum));
+            const simdi=Date.now();
+            const aktifAday=acikBugun.find(m=>{
+                const aralik=puanlamaMacSaatAraliginiCoz(m);
+                return aralik&&aralik.baslangic<=simdi&&simdi<=aralik.bitis;
+            })||acikBugun[0]||bugunMaclar[0]||null;
+            if(aktifAday){
+                select.value=aktifAday.id;
+                yoneticiEslemePanelGuncelle();
+            }
         }catch(err){const d=document.getElementById('yonEslemeDurum');if(d){d.className='puanlama-bilgi hata';d.textContent='Veri okunamadı: '+(err?.message||err);}}
     }
 

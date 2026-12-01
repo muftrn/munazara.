@@ -216,14 +216,19 @@
         if(!select)return;
         const donenler=puanlamaFiksturMaclar.length;
         const ekMaclar=[...puanlamaMaclar.values()].filter(m=>!m.fiksturNo);
+        const bugunKey=yerelGunAnahtari();
+        const macOpt=m=>{
+            const id=macKimligiOlustur(kat,m.team1,m.team2);
+            const md=puanlamaMaclar.get(id)?.durum;
+            const durum=md==='kapali'?' [TAMAMLANDI]':md==='iptal'?' [İPTAL]':'';
+            const disabled=md==='iptal'?' disabled':'';
+            return `<option value="${htmlEscape(id)}"${disabled}>#${m.no} · ${htmlEscape(m.dateStr||'Tarih belirlenecek')} · ${htmlEscape(m.time||'')} · ${htmlEscape(m.team1)} — ${htmlEscape(m.team2)}${durum}</option>`;
+        };
+        const bugunMaclar=puanlamaFiksturMaclar.filter(m=>raporFiksturTarihAnahtari(m.dateStr)===bugunKey);
+        const digerMaclar=puanlamaFiksturMaclar.filter(m=>raporFiksturTarihAnahtari(m.dateStr)!==bugunKey);
         select.innerHTML='<option value="">Maç seçiniz — sabit fikstürden yüklenir</option>'+
-            puanlamaFiksturMaclar.map(m=>{
-                const id=macKimligiOlustur(kat,m.team1,m.team2);
-                const md=puanlamaMaclar.get(id)?.durum;
-                const durum=md==='kapali'?' [TAMAMLANDI]':md==='iptal'?' [İPTAL]':'';
-                const disabled=md==='iptal'?' disabled':'';
-                return `<option value="${htmlEscape(id)}"${disabled}>#${m.no} · ${htmlEscape(m.dateStr||'Tarih belirlenecek')} · ${htmlEscape(m.time||'')} · ${htmlEscape(m.team1)} — ${htmlEscape(m.team2)}${durum}</option>`;
-            }).join('')+
+            (bugunMaclar.length?'<optgroup label="📅 Bugünün Maçları">'+bugunMaclar.map(macOpt).join('')+'</optgroup>':'')+
+            (digerMaclar.length?'<optgroup label="'+(bugunMaclar.length?'Diğer Günlerin Maçları':'Fikstür Maçları')+'">'+digerMaclar.map(macOpt).join('')+'</optgroup>':'')+
             (ekMaclar.length?'<optgroup label="Eski / manuel puanlama kayıtları">'+ekMaclar.map(m=>`<option value="${htmlEscape(m.id)}">${htmlEscape(m.etiket||macEtiketi(m.hukOkul,m.muhOkul))}</option>`).join('')+'</optgroup>':'');
         const oncekiMac=secimler.macId;
         const otomatikSimdi=await puanlamaSunucuSaatiniGetir();
@@ -308,7 +313,6 @@
                             <button class="seg-tab ${secimler.kategori==='ORTAOKUL'?'is-active':''}" onclick="katSec(this, 'ORTAOKUL', 'puanlama')">ORTAOKUL</button>
                             <button class="seg-tab ${secimler.kategori==='LİSE'?'is-active':''}" onclick="katSec(this, 'LİSE', 'puanlama')">LİSE</button>
                         </div>
-                        <button class="btn-pill-action" onclick="renderSureAnaEkran()">⏱ Konuşma Süreleri</button>
                         <button class="btn-pill-action" onclick="puanlamaVerileriniYenile()" title="Maç ve öğrenci listesini yenile">↻ Yenile</button>
                     </div>
                 </header>
@@ -335,11 +339,6 @@
                 </section>
                 <div id="canliJuriDurumu" class="kriter-card juri-live-status">Maç ve öğrenci seçildiğinde jüri durumu burada görünecek.</div>
                 <button class="btn juri-start-scoring-button" onclick="puanlamaSayfasinaGec()" ${oturum?'':'disabled'}>Seçilen öğrenciyi puanla <span>→</span></button>
-                <details class="juri-advanced-settings">
-                    <summary>Sorun giderme ve gelişmiş işlemler</summary>
-                    <p>Ortak süreyi sıfırlamak aynı öğrenci için bütün jüri cihazlarındaki 6 dakikalık sayacı yeniden başlatır. Yalnızca gerçekten gerekli olduğunda kullanın.</p>
-                    <button class="btn" style="background:#92400e;border-color:#b45309;" onclick="juriSurePenceresiniSifirla('juri_secim_ekrani')">↻ Ortak süreyi sıfırla</button>
-                </details>
                 <footer class="page-footer-bar">
                     <button class="btn-secondary-inline" onclick="anaMenu()">← Ana Menü</button>
                 </footer>
@@ -364,8 +363,24 @@
         const bilgi=document.getElementById('seciliMacBilgisi');
         if(!container)return;
         const m=puanlamaMaclar.get(secimler.macId);
-        if(!m){container.innerHTML='';if(bilgi)bilgi.textContent='Maç seçildiğinde okullar otomatik belirlenecek.';return;}
-        if(bilgi)bilgi.textContent=`${m.fiksturNo?'#'+m.fiksturNo+' · ':''}${m.fiksturTarih||''} ${m.fiksturSaat||''} · HÜKÜMET: ${m.hukOkul} / MUHALEFET: ${m.muhOkul}`;
+        if(!m){container.innerHTML='';if(bilgi){bilgi.className='juri-match-summary';bilgi.textContent='Maç seçildiğinde okullar otomatik belirlenecek.';}return;}
+        if(bilgi){
+            const bugunMu=raporFiksturTarihAnahtari(m.fiksturTarih||m.tarih||'')===yerelGunAnahtari();
+            bilgi.className='juri-match-hero';
+            bilgi.innerHTML=`
+                <div class="juri-match-hero-top">
+                    <div class="juri-match-hero-meta">
+                        ${m.fiksturNo?`<span class="ops-no-pill">#${m.fiksturNo}</span>`:''}
+                        <span>${htmlEscape([m.fiksturTarih,m.fiksturSaat].filter(Boolean).join(' · ')||'Tarih bilgisi yok')}</span>
+                    </div>
+                    ${bugunMu?'<span class="juri-today-pill">📅 BUGÜNÜN MAÇI</span>':''}
+                </div>
+                <div class="juri-match-hero-vs">
+                    <div class="juri-hero-team is-huk"><small>HÜKÜMET</small><strong>${htmlEscape(m.hukOkul||'—')}</strong></div>
+                    <span class="juri-hero-vs-badge">VS</span>
+                    <div class="juri-hero-team is-muh"><small>MUHALEFET</small><strong>${htmlEscape(m.muhOkul||'—')}</strong></div>
+                </div>`;
+        }
         const hukTag=document.getElementById('juriHukOkulEtiketi');
         const muhTag=document.getElementById('juriMuhOkulEtiketi');
         if(hukTag)hukTag.textContent=m.hukOkul||'Hükümet okulu';
@@ -1492,9 +1507,6 @@ Devam edilsin mi?`)){
                     });
                 });
             alert(onceki ? '✓ Güncellenen puan Firebase’den geri okunarak doğrulandı.' : '✓ Puanlar Firebase’e kaydedildi ve geri okunarak doğrulandı.');
-            // Turnuva ağacını yansıtma ikincil işlemdir; başarısızlığı kaydedilmiş puanı geri almış gibi göstermez.
-            try{await turnuvaAgacinaPuanYansit(secimler.kategori, mac.hukOkul, mac.muhOkul);}
-            catch(agacErr){console.warn('Puan kaydedildi ancak turnuva ağacı güncellenemedi:',agacErr);}
             secimler.ogr = '';
             secimleriKaydet();
             renderPuanlamaSecim(mac.id);

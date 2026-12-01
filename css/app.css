@@ -595,3 +595,27 @@
 .ogr-scored-pill {flex:0 0 auto;display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.45);color:#6ee7b7;font-size:10px;font-weight:800;white-space:nowrap;}
 .juri-student-grid .ogr-btn.is-scored {border-color:rgba(16,185,129,.45);}
 .juri-student-grid .ogr-btn.btn-active .ogr-scored-pill {background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff;}
+
+/* 3.64 — Vurgulu Maç Hero Kartı ve 2 Sütunlu Okul Listesi */
+.juri-match-hero {margin-top:12px;padding:15px 16px;border:1px solid #38618c;border-radius:13px;background:linear-gradient(135deg,rgba(15,37,64,.96),rgba(12,27,48,.96));box-shadow:0 8px 22px rgba(0,0,0,.22);}
+.juri-match-hero-top {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+.juri-match-hero-meta {display:flex;align-items:center;gap:8px;font-size:12px;color:#cbd5e1;font-weight:600;}
+.juri-today-pill {display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:rgba(16,185,129,.18);border:1px solid rgba(16,185,129,.5);color:#6ee7b7;font-size:10px;font-weight:850;letter-spacing:.4px;}
+.juri-match-hero-vs {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;}
+.juri-hero-team {padding:11px 13px;border-radius:10px;background:#0a1728;border:1px solid #2c4563;display:flex;flex-direction:column;gap:4px;min-width:0;}
+.juri-hero-team.is-huk {border-left:4px solid var(--hukumet);}
+.juri-hero-team.is-muh {border-left:4px solid var(--muhalefet);}
+.juri-hero-team small {font-size:10px;font-weight:850;letter-spacing:.08em;color:#94a3b8;}
+.juri-hero-team.is-huk small {color:#fca5a5;}
+.juri-hero-team.is-muh small {color:#67e8f9;}
+.juri-hero-team strong {font-size:15px;line-height:1.3;color:#f8fafc;overflow-wrap:anywhere;}
+.juri-hero-vs-badge {padding:6px 10px;border-radius:999px;background:#172d49;border:1px solid #355880;color:#93c5fd;font-size:11px;font-weight:900;letter-spacing:.5px;}
+@media (max-width:680px) {
+ .juri-match-hero-vs {grid-template-columns:1fr;gap:8px;}
+ .juri-hero-vs-badge {justify-self:center;}
+}
+
+.schools-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;}
+.schools-grid .school-accordion {margin-bottom:0;}
+.schools-grid .school-accordion.is-open {grid-column:1 / -1;}
+@media (max-width:760px) {.schools-grid {grid-template-columns:1fr;}}
