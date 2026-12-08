@@ -540,7 +540,9 @@
                 sureRows.push({'Kategori':kategori,'Maç ID':id,'Maç':m.etiket||'',
                     'Okul':v.okul||'','Taraf':v.taraf||'','Öğrenci':v.ogrenci,
                     'Süre (Saniye)':s.gecen,'Süre (DD:SS)':sureyiMetneDonustur(s.gecen),
-                    'Kayıt Türü':'Jüri ortak sayacı (resmî onay bekleyebilir)'});
+                    'Kayıt Türü':v.bitisNedeni==='sonraki_konusmaci_basladi'
+                        ?'Üst sınır: sonraki konuşmacı başlayana kadar (jüri durdurmadı)'
+                        :'Jüri ortak sayacı (resmî onay bekleyebilir)'});
             });
         });
 

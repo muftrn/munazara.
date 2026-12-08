@@ -775,7 +775,7 @@
     // Yalnızca jüri açıkça 'Konuşma bitti' dediyse erken bitiş geçerlidir.
     function ortakSureErkenKapanmaKaydi(veri){
         if(!veri || !['bitti','tamamlandi'].includes(veri.durum))return false;
-        if(veri.bitisNedeni==='konusma_bitti')return false;
+        if(['konusma_bitti','sonraki_konusmaci_basladi'].includes(veri.bitisNedeni))return false;
         const bas=Number(veri.baslangicAt||0);
         if(!bas)return false;
         const bitis=Number(veri.bitisAt||0);
@@ -1043,6 +1043,12 @@ Devam edilsin mi?`)){
                 aktifOrtakSureVerisi=sonVeri;aktifOrtakSureVeriYuklendi=true;
                 ortakSureGoster();
             }
+            // Yeni konuşmacının sayacı oluştuysa, aynı maçta açık kalmış önceki sayaçlar
+            // bu başlangıç anında kapatılır (jüri "Konuşma bitti" demeyi unuttuysa).
+            // Bu kayıt bir üst sınırdır; resmî süre toplamına kendiliğinden aktarılmaz.
+            if(baslatma.committed&&sonVeri&&!yedekGecerli&&Number(sonVeri.baslangicAt)>0)
+                void oncekiAcikSayaclariKapat(kategori,mac.id,id,Number(sonVeri.baslangicAt))
+                    .catch(err=>console.warn('Önceki açık sayaçlar kapatılamadı:',err));
             if(sonVeri&&(kategori!=='LİSE'||baslatma.committed)){
                 void ortakSureYedeginiKaydet(kategori,mac.id,id,sonVeri,
                     baslatma.committed&&yedekGecerli?'arsivden_geri_yuklendi':
@@ -1191,8 +1197,29 @@ Devam edilsin mi?`)){
               .finally(()=>{ortakSureBittirmeCalisiyor=false;});
         }
     }
-    async function ortakSureErkenBitir(){
-        if(!aktifOrtakSureRef||!aktifOrtakSureVerisi||!confirm('Konuşma tamamlandı mı? Geçen süre öğrenci adına Firebase’e kaydedilecek.'))return;
+    async function oncekiAcikSayaclariKapat(kategori,macId,yeniId,yeniBaslangic){
+        const snap=await db.ref(`maclar/${kategori}/${macId}/konusmaSayaclari`).once('value');
+        const hepsi=snap.val()||{};
+        for(const [id,v] of Object.entries(hepsi)){
+            if(id===yeniId||!v||v.durum!=='calisiyor')continue;
+            const bas=Number(v.baslangicAt||0);
+            if(!bas||bas>=yeniBaslangic)continue;
+            const result=await db.ref(`maclar/${kategori}/${macId}/konusmaSayaclari/${id}`).transaction(cur=>{
+                if(!cur||cur.durum!=='calisiyor'||Number(cur.baslangicAt||0)!==bas)return;
+                const bitis=Math.min(yeniBaslangic,bas+ORTAK_SURE_LIMIT*1000);
+                const doldu=bitis>=bas+ORTAK_SURE_LIMIT*1000;
+                return {...cur,durum:doldu?'tamamlandi':'bitti',limitSaniye:ORTAK_SURE_LIMIT,
+                    sureSaniye:Math.floor((bitis-bas)/1000),bitisAt:bitis,
+                    bitisNedeni:doldu?'sure_doldu':'sonraki_konusmaci_basladi',
+                    otomatikKapanis:{at:ortakSureSimdi(),sonrakiSayac:yeniId,
+                        aciklama:'Jüri “Konuşma bitti” demedi; sayaç sonraki konuşmacı başlayınca kapatıldı. Süre üst sınırdır.'}};
+            },undefined,false);
+            if(result.committed)await ortakSureYedeginiKaydet(kategori,macId,id,result.snapshot.val(),'sonraki_konusmaci_basladi');
+        }
+    }
+    async function ortakSureErkenBitir(onaylandi=false){
+        if(!aktifOrtakSureRef||!aktifOrtakSureVerisi)return;
+        if(!onaylandi&&!confirm('Konuşma tamamlandı mı? Geçen süre öğrenci adına Firebase’e kaydedilecek.'))return;
         try{
             const result=await aktifOrtakSureRef.transaction(cur=>{
                 if(!cur||cur.durum!=='calisiyor')return;
@@ -1353,6 +1380,13 @@ Devam edilsin mi?`)){
             if(!sahiplik.ok){
                 return alert('Bu cihaz artık '+oturum.juri+' koltuğunun sahibi değil. Koltuğu '+(sahiplik.current?.ad||'başka bir oturum')+' devralmış. Puanınız formda ve cihaz taslağında korundu; Firebase’e gönderilmedi.');
             }
+        }
+        // Sayaç hâlâ çalışıyorsa jüriye konuşmanın bitip bitmediği sorulur; böylece
+        // gerçek konuşma süresi puan gönderimiyle birlikte kaydedilir.
+        if(aktifOrtakSureVerisi?.durum==='calisiyor'&&navigator.onLine&&firebaseBagli){
+            const s=ortakSureKalan(aktifOrtakSureVerisi);
+            if(s&&!s.bitti&&confirm(`Öğrencinin konuşması BİTTİ mi?\n\nTamam → konuşma süresi şimdi kaydedilir (${sureyiMetneDonustur(s.gecen)}).\nİptal → öğrenci hâlâ konuşuyor; sayaç devam eder.\n\nHer iki durumda da puanınız gönderilir.`))
+                await ortakSureErkenBitir(true);
         }
         secimler.juri = oturum.juri;
         secimler.juriAd = oturum.ad;
