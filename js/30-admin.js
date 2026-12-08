@@ -575,7 +575,7 @@
             const noPill=r.m.fiksturNo?`<span class="ops-no-pill">#${r.m.fiksturNo}</span>`:'';
             const zaman=[r.m.fiksturTarih,r.m.fiksturSaat].filter(Boolean).join(' · ');
             const matchCell=`<div class="ops-match-cell">${noPill}<div class="ops-match-teams"><b>${htmlEscape(r.m.hukOkul||'—')}</b> <span class="ops-vs">vs</span> <b>${htmlEscape(r.m.muhOkul||'—')}</b>${zaman?`<small>${htmlEscape(zaman)}</small>`:''}</div></div>`;
-            html+=`<tr><td>${matchCell}</td><td><span class="ops-badge ${badgeCls}">${tip}</span><div class="ops-sub">${htmlEscape(state)}</div></td><td class="${r.ready?'jury-ok':'jury-missing'} ops-num">${r.total?`${r.tam}/${r.total}`:`${r.kayitliTam}/${r.kayitliOgrenci}`}${(!r.total&&r.kayitliOgrenci)||r.sorunlar?.some(x=>x.includes("doğrulanmış öğrenci kadrosu eşleşmesi")||x.includes("puanlanan öğrenci seçilen kayıtlı okul listesinde bulunamadı")||x.includes("İki takım aynı öğrenci kadrosuna"))?'<div class="ops-warn-sub">Kadro eşleşmesi gerekli</div>':''}${r.eksik?`<div class="ops-sub">${htmlEscape(r.eksikRoller.join(', '))}</div>`:''}</td><td class="sure-skor ops-num"><b>${puan}</b><div class="ops-sub">${htmlEscape(puanAciklamasi)}</div></td><td class="sure-skor ops-num">${sure?.hukSaniye!=null?sureyiMetneDonustur(sure.hukSaniye):'—'} / ${sure?.muhSaniye!=null?sureyiMetneDonustur(sure.muhSaniye):'—'}${sure?.kaynak==='otomatik'?'<div class="ops-sub" style="color:#7dd3fc">Sayaçtan</div>':''}</td><td class="ops-result-cell">${htmlEscape(r.durumText)}</td><td class="live-actions">${actions}</td></tr>`;
+            html+=`<tr><td>${matchCell}</td><td><span class="ops-badge ${badgeCls}">${tip}</span><div class="ops-sub">${htmlEscape(state)}</div></td><td class="${r.ready?'jury-ok':'jury-missing'} ops-num">${r.total?`${r.tam}/${r.total}`:`${r.kayitliTam}/${r.kayitliOgrenci}`}${(!r.total&&r.kayitliOgrenci)||r.sorunlar?.some(x=>x.includes("doğrulanmış öğrenci kadrosu eşleşmesi")||x.includes("puanlanan öğrenci seçilen kayıtlı okul listesinde bulunamadı")||x.includes("İki takım aynı öğrenci kadrosuna"))?'<div class="ops-warn-sub">Kadro eşleşmesi gerekli</div>':''}${r.eksik?`<div class="ops-sub">${htmlEscape(r.eksikRoller.join(', '))}</div>`:''}</td><td class="sure-skor ops-num"><b>${puan}</b><div class="ops-sub">${htmlEscape(puanAciklamasi)}</div></td><td class="sure-skor ops-num">${sure?`${sure.hukSaniye!=null?sureyiMetneDonustur(sure.hukSaniye):'—'} / ${sure.muhSaniye!=null?sureyiMetneDonustur(sure.muhSaniye):'—'}${sure.kaynak==='otomatik'?'<div class="ops-sub" style="color:#7dd3fc">Sayaçtan</div>':''}`:(()=>{const t=tahminiSureToplami(r.m);return t?`${sureyiMetneDonustur(t.huk)} / ${sureyiMetneDonustur(t.muh)}<div class="ops-sub" style="color:#facc15">TAHMİNİ · resmî değil</div>`:'— / —';})()}</td><td class="ops-result-cell">${htmlEscape(r.durumText)}</td><td class="live-actions">${actions}</td></tr>`;
         });
         div.innerHTML=html+(bulunan.length?'':'<tr><td colspan="7">'+
             (yoneticiMacGorunumu==='arsiv'?'Henüz arşivlenmiş maç bulunmuyor.':'Aktif maç bulunmuyor.')+
@@ -971,6 +971,18 @@
         return found[0];
     }
 
+    // Yalnız görüntüleme: durdurulmamış sayaçlar için yazılmış tahmini süreler dahil
+    // tüm kapanmış sayaçların taraf toplamı. Galip/eşitlik hesabında kullanılmaz.
+    function tahminiSureToplami(m){
+        const t={huk:0,muh:0};let tahmini=false,adet=0;
+        for(const v of Object.values(m?.konusmaSayaclari||{})){
+            if(!v||!['bitti','tamamlandi'].includes(v.durum)||!Number.isInteger(Number(v.sureSaniye)))continue;
+            const taraf=v.taraf==='HÜKÜMET'?'huk':v.taraf==='MUHALEFET'?'muh':'';
+            if(!taraf)continue;
+            t[taraf]+=Number(v.sureSaniye);adet++;if(v.tahmini)tahmini=true;
+        }
+        return tahmini&&adet?t:null;
+    }
     function otomatikKonusmaSureleriDogrulandiMi(mac,sure){
         const timers=Object.values(mac?.konusmaSayaclari||{});let adet=0;
         for(const taraf of ['huk','muh']){
