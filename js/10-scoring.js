@@ -775,7 +775,7 @@
     // Yalnızca jüri açıkça 'Konuşma bitti' dediyse erken bitiş geçerlidir.
     function ortakSureErkenKapanmaKaydi(veri){
         if(!veri || !['bitti','tamamlandi'].includes(veri.durum))return false;
-        if(['konusma_bitti','sonraki_konusmaci_basladi'].includes(veri.bitisNedeni))return false;
+        if(veri.tahmini||['konusma_bitti','sonraki_konusmaci_basladi'].includes(veri.bitisNedeni))return false;
         const bas=Number(veri.baslangicAt||0);
         if(!bas)return false;
         const bitis=Number(veri.bitisAt||0);
@@ -1238,6 +1238,7 @@ Devam edilsin mi?`)){
         const v=mac?.konusmaSayaclari?.[ortakSureKimligi(okul,(ogr||'').split(' (')[0])];
         const s=ortakSureKalan(v);
         if(!s)return '';
+        if(v?.tahmini&&s.bitti)return `<div style="margin-top:7px;color:#facc15">⏱ Ortak öğrenci süresi: TAHMİNİ ${sureyiMetneDonustur(s.gecen)} <small>(${htmlEscape(v.tahmini.yontem||'sayaç durdurulmadı')})</small></div>`;
         return `<div style="margin-top:7px;color:${s.bitti?'#fda4af':s.gecen>=ORTAK_SURE_UYARI?'#facc15':'#7dd3fc'}">⏱ Ortak öğrenci süresi: ${s.bitti?'tamamlandı ('+sureyiMetneDonustur(s.gecen)+')':s.gecen>=ORTAK_SURE_UYARI?'⚠️ Son 1 dakika — kalan '+sureyiMetneDonustur(s.kalan):'kalan '+sureyiMetneDonustur(s.kalan)}</div>`;
     }
 

@@ -336,7 +336,9 @@
                         const value=v&&Number.isInteger(v.saniye)&&otomatikKayitGecerli
                             ?v.saniye:(sureTamamlandi?otomatikSure.gecen:0);
                         const id=taraf+'_'+i;
-                        const ustSinir=otomatik?.bitisNedeni==='sonraki_konusmaci_basladi'&&Number.isInteger(Number(otomatik.sureSaniye))
+                        const ustSinir=otomatik?.tahmini&&Number.isInteger(Number(otomatik.sureSaniye))
+                            ?` <small style="color:#facc15">(TAHMİNİ: ${sureyiMetneDonustur(Number(otomatik.sureSaniye))} — ${htmlEscape(otomatik.tahmini.yontem||'')})</small>`
+                            :otomatik?.bitisNedeni==='sonraki_konusmaci_basladi'&&Number.isInteger(Number(otomatik.sureSaniye))
                             ?` <small style="color:#facc15">(sistem: en fazla ${sureyiMetneDonustur(Number(otomatik.sureSaniye))} — sonraki konuşmacı başlayana kadar)</small>`:'';
                         return `<div class="sure-student-row"><span class="sure-student-name">${i+1}. ${htmlEscape(ad)}${ustSinir}</span>
                             <input id="sureTakim${id}" value="${sureyiMetneDonustur(value)}" inputmode="numeric" aria-label="${htmlEscape(ad)} konuşma süresi" oninput="sureTakimToplamlariniGuncelle()" ${saltOkunur?'disabled':''}>
