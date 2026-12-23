@@ -1223,7 +1223,8 @@
                     item.cat===(kategori==='LİSE'?'lise':'ortaokul') && Number(item.no)>fixture.no &&
                     [item.team1,item.team2].some(ad=>skorEslesmeAnahtari(ad)===skorEslesmeAnahtari(eskiGalip)));
                 const bagimliMacVar=sonrakiOyunlar.some(item=>fikstur.winners?.[item.no] || fikstur.finalizedMatches?.[item.no]);
-                const bagimliBayVar=Object.values(fikstur.bayDraws||{}).some(ad=>skorEslesmeAnahtari(ad)===skorEslesmeAnahtari(eskiGalip));
+                // Finalin sonraki turu yoktur; önceki turlarda çekilen BAY finali kilitlememelidir.
+                const bagimliBayVar=!FINAL_MAC_NOLARI.includes(Number(fixture.no)) && Object.values(fikstur.bayDraws||{}).some(ad=>skorEslesmeAnahtari(ad)===skorEslesmeAnahtari(eskiGalip));
                 if(bagimliMacVar || bagimliBayVar)
                     throw new Error('Bu galip üzerinden sonraki tur sonucu veya BAY kurası kaydedilmiş. Zincirleme sonuç bozulmasın diye maç otomatik açılamaz.');
                 if(!confirm('Maç yeniden açılacak. Kesinleşmiş galip ve bu maça ait ağaç sonuçları temizlenecek. Devam edilsin mi?'))return;

@@ -607,7 +607,7 @@
         const tarih=new Date().toISOString().slice(0,10);
         const dosyaAdi=`Munazara_Aktif_Maclar_${kategori}_${tarih}.xlsx`;
         XLSX.writeFile(wb,dosyaAdi);
-        showToast(`Excel hazır: ${aktifMacRaporlari.length} açık maç · ${bitmisMacIdleri.size} bitmiş maç dışarıda bırakıldı.`);
+        if(typeof showToast==='function')showToast(`Excel hazır: ${aktifMacRaporlari.length} açık maç · ${bitmisMacIdleri.size} bitmiş maç dışarıda bırakıldı.`);
     }
 
     

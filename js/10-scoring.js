@@ -847,6 +847,8 @@
                puanMetniNormalize(d.okul)!==puanMetniNormalize(base.okul)||
                puanMetniNormalize(d.ogrenci)!==puanMetniNormalize(base.ogrenci))return;
             if(d.local&&juriSureYerelAuditGuncelle(d.kategori,d.logId,patch))return;
+            // Bağlantı yokken Firebase yazımı yanıt vermeden bekler ve puan gönderme ekranını kilitler.
+            if(!navigator.onLine||!firebaseBagli)throw new Error('Bağlantı yok; günlük yerel kuyruğa alınacak.');
             await db.ref(`arsiv/juriSureOlaylari/${d.kategori}/${d.logId}`).update({...patch,updatedAt:firebase.database.ServerValue.TIMESTAMP});
         }catch(err){
             console.warn('Jüri/süre oturum günlüğü güncellenemedi; yerel denetim kuyruğuna alınacak:',err);
