@@ -276,7 +276,8 @@
                 roleScores[ix][hangi+'Kayit']++;
             }
             const date=raporFiksturTarihAnahtari(m.fiksturTarih||m.tarih||'');
-            const gorevli=jurilerTarih[date]?.[kategori]||{};
+            const gorevli=jurilerTarih[date]?.[kategori]||
+                (FINAL_MAC_NOLARI.includes(Number(m.fiksturNo))?jurilerTarih.FINAL?.[kategori]:null)||{};
             const gorevliRoller=['asil1','asil2','asil3'];
             const names=roleScores.map((x,i)=>{
                 if(x.names.size)return {name:[...x.names].join(' / '),kaynak:'puan',coklu:x.names.size>1};

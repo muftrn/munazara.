@@ -440,6 +440,21 @@
         } catch (_) { return null; }
     }
 
+    // Final jürisi, tarih belirlenene kadar FINAL anahtarında tutulur. Finale tarih
+    // verildiğinde o güne ayrı heyet yazılmamışsa FINAL kaydındaki heyet kullanılır.
+    const FINAL_MAC_NOLARI = [72, 73];
+    async function gununJuriKaydiniOku(baglam) {
+        const kok = 'fikstur/tekSalon_2026_2027/juries/';
+        const snap = await db.ref(`${kok}${baglam.gunKey}/${baglam.kategori}`).once('value');
+        if (snap.exists() || !baglam.finalMi) return snap;
+        return db.ref(`${kok}FINAL/${baglam.kategori}`).once('value');
+    }
+    function yedekJurileriListele(roster) {
+        return ['yedek','yedek2','yedek3'].map(anahtar => ({
+            anahtar, ad: puanMetniNormalize(roster?.[anahtar]?.name || ''), okul: roster?.[anahtar]?.school || ''
+        })).filter(y => y.ad && !/^(protokol|belirlenecek|[-—]+)$/i.test(y.ad));
+    }
+
     async function juriOturumuKilitle(juri, ad) {
         const mac = puanlamaMaclar.get(secimler.macId);
         const baglam = juriSecimBaglami(mac);
@@ -449,7 +464,7 @@
         if (!rolAnahtari || !temizAd) return alert('Günün üç asıl jüri listesinden kendi adınızı seçin.');
         // Asıl jüri girişinde yalnızca aynı gün/kategori için resmî görevlendirilen isim kabul edilir.
         try {
-            const snap = await db.ref(`fikstur/tekSalon_2026_2027/juries/${baglam.gunKey}/${baglam.kategori}`).once('value');
+            const snap = await gununJuriKaydiniOku(baglam);
             const gorevli = snap.val() || {};
             const resmiAd = puanMetniNormalize(gorevli[rolAnahtari]?.name || '');
             if (!resmiAd || resmiAd !== temizAd) {
@@ -481,7 +496,7 @@
 
     // Yedek jüri adı ilk ekranda listelenmez. Yalnızca kullanıcı değişim düğmesine
     // bastıktan sonra yedek bilgisi gösterilir ve yerine geçeceği jüri koltuğu seçilir.
-    async function yedekJuriOturumuAc(juri) {
+    async function yedekJuriOturumuAc(juri, yedekAnahtari='yedek') {
         const mac = puanlamaMaclar.get(secimler.macId);
         const baglam = juriSecimBaglami(mac);
         const rolAnahtari = ({'1. Jüri':'asil1','2. Jüri':'asil2','3. Jüri':'asil3'})[juri];
@@ -489,9 +504,9 @@
         if (!rolAnahtari) return alert('Geçerli bir jüri koltuğu seçin.');
         let yedekAd = '', asilAd = '';
         try {
-            const snap = await db.ref(`fikstur/tekSalon_2026_2027/juries/${baglam.gunKey}/${baglam.kategori}`).once('value');
+            const snap = await gununJuriKaydiniOku(baglam);
             const roster = snap.val() || {};
-            yedekAd = puanMetniNormalize(roster.yedek?.name || '');
+            yedekAd = yedekJurileriListele(roster).find(y => y.anahtar === yedekAnahtari)?.ad || '';
             asilAd = puanMetniNormalize(roster[rolAnahtari]?.name || '');
         } catch (err) {
             return alert('Yedek jüri görevlendirmesi doğrulanamadı. İnternet bağlantısını kontrol edip tekrar deneyin.');
@@ -539,18 +554,32 @@
             '<div id="yedekJuriBilgi" style="font-size:13px;color:#f8fafc;">Günün yedek jüri görevlendirmesi yükleniyor…</div>';
         panel.appendChild(alan);
         try {
-            const snap = await db.ref(`fikstur/tekSalon_2026_2027/juries/${baglam.gunKey}/${baglam.kategori}`).once('value');
+            const snap = await gununJuriKaydiniOku(baglam);
             if (!document.getElementById('yedekJuriDegisimAlan')) return;
             const roster = snap.val() || {};
-            const yedek = roster.yedek || {};
-            const yedekAd = puanMetniNormalize(yedek.name || '');
+            const yedekler = yedekJurileriListele(roster);
             const bilgi = document.getElementById('yedekJuriBilgi');
-            if (!yedekAd || /^(protokol|belirlenecek|[-—]+)$/i.test(yedekAd)) {
+            if (!yedekler.length) {
                 bilgi.textContent = 'Bu gün ve kategori için kullanılabilir bir yedek jüri görevlendirmesi yok.';
                 bilgi.style.color = '#fed7aa';
                 return;
             }
-            bilgi.textContent = `${yedekAd}${yedek.school && yedek.school !== '-' ? ' · '+yedek.school : ''}`;
+            const yedekMetni = y => `${y.ad}${y.okul && y.okul !== '-' ? ' · '+y.okul : ''}`;
+            let yedekSelect = null;
+            if (yedekler.length === 1) bilgi.textContent = yedekMetni(yedekler[0]);
+            else {
+                bilgi.textContent = 'Göreve gelen yedek jüriyi seçin:';
+                yedekSelect = document.createElement('select');
+                yedekSelect.id = 'yedekJuriKisiSec';
+                yedekSelect.style.marginTop = '5px';
+                yedekler.forEach((y, i) => {
+                    const opt = document.createElement('option');
+                    opt.value = y.anahtar;
+                    opt.textContent = `${i+1}. Yedek · ${yedekMetni(y)}`;
+                    yedekSelect.appendChild(opt);
+                });
+                alan.appendChild(yedekSelect);
+            }
             const etiket = document.createElement('label');
             etiket.htmlFor = 'yedekJuriKoltukSec';
             etiket.style.cssText = 'display:block;margin-top:12px;font-size:12px;color:#cbd5e1;';
@@ -573,7 +602,7 @@
             uygula.className = 'btn';
             uygula.style.cssText = 'margin:10px 0 0;background:#92400e;border-color:#b45309;';
             uygula.textContent = 'Bu yedek jüriyle değiştir';
-            uygula.onclick = () => { void yedekJuriOturumuAc(select.value); };
+            uygula.onclick = () => { void yedekJuriOturumuAc(select.value, yedekSelect ? yedekSelect.value : yedekler[0].anahtar); };
             alan.append(etiket, select, uygula);
         } catch (err) {
             const bilgi = document.getElementById('yedekJuriBilgi');

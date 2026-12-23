@@ -416,7 +416,8 @@
         const tarih = mac.fiksturTarih || mac.tarih || '';
         const gunKey = raporFiksturTarihAnahtari(tarih);
         if (!gunKey) return null;
-        return { gunKey, gunLabel: tarih || gunKey, kategori: secimler.kategori === 'LİSE' ? 'lise' : 'ortaokul' };
+        return { gunKey, gunLabel: tarih || gunKey, kategori: secimler.kategori === 'LİSE' ? 'lise' : 'ortaokul',
+            finalMi: FINAL_MAC_NOLARI.includes(Number(mac.fiksturNo)) };
     }
     function juriOturumuSeciliMacaUygun(oturum, mac) {
         const b = juriSecimBaglami(mac);
@@ -489,7 +490,7 @@
         aciklama.textContent = 'İlk ekranda yalnızca 1., 2. ve 3. asıl jüri listelenir. Yedek jüri görünmez; gerekirse aşağıdaki düğmeyle açılır.';
         panel.appendChild(aciklama);
         try {
-            const snap = await db.ref(`fikstur/tekSalon_2026_2027/juries/${baglam.gunKey}/${baglam.kategori}`).once('value');
+            const snap = await gununJuriKaydiniOku(baglam);
             if (yuklemeSurumu !== juriPanelYuklemeSurumu || !document.getElementById('juriOturumPanel')) return;
             const roster = snap.val() || {};
             const roller = [
